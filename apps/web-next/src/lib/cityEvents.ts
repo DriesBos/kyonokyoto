@@ -743,9 +743,7 @@ export async function fetchCityEvents({
 
   const permanent = permanentEventsFor({ city, locale, sources });
   return [
-    // "Last week" events lead the ongoing section (Dries, 2026-11-11), keeping their order otherwise.
-    ...events.filter((event) => event.group === 'ongoing' && event.endsSoon),
-    ...events.filter((event) => event.group === 'ongoing' && !event.endsSoon),
+    ...events.filter((event) => event.group === 'ongoing'),
     ...events.filter((event) => event.group === 'upcoming'),
     ...events.filter((event) => event.group === 'permanent'),
     ...permanent,

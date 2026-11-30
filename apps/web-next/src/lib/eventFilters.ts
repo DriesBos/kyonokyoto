@@ -12,15 +12,6 @@ export const FILTER_RESET_EVENT = 'event-filter:reset';
 
 export const isFilterToken = (token: string) => /^(type|sub|place):/.test(token);
 
-// City pages open with these types picked (Dries, 2026-11-11). Only types that have a button on
-// the page (FilterOptions.types) are picked, so the default never hides everything and can be unset.
-export const DEFAULT_CITY_FILTER_TYPES = ['art', 'architecture'] as const;
-
-export const defaultCityFilterTokens = (options: { types: readonly string[] }) =>
-  DEFAULT_CITY_FILTER_TYPES.filter((type) => options.types.includes(type)).map(
-    (type) => `type:${type}`,
-  );
-
 export const filterStateFrom = (tokens: Iterable<string>): FilterState => {
   const state: FilterState = { types: [], subs: [], places: [], saved: false };
   for (const token of tokens) {
@@ -47,7 +38,8 @@ export const matchesCard = (
 
 // Picked filters live in the URL hash (#type=art,architecture&sub=art:photography&place=museum
 // &when=ending), so links share them and reload/back keep them. The hash never reaches the server
-// or the CDN cache key. The page's default picks give a clean URL; nothing picked is `#all`.
+// or the CDN cache key. City pages open with nothing picked (Dries 2026-11-16), which gives a clean
+// URL; `#all` (from older shared links) still reads as nothing picked.
 // Saved and the dev venue filter stay out (client-only).
 export type HashFilters = { tokens: string[]; timing: string };
 

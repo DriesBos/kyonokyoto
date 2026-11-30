@@ -129,32 +129,22 @@ test('header filter rows: when, type, sub-picks per picked type, venue', async (
   assert.match(events, /count > 0 && count < scope\.length/);
 });
 
-test('city pages open with art and architecture picked, only when they have a button', async () => {
-  const { defaultCityFilterTokens } = await import('../src/lib/eventFilters.ts');
-  assert.deepEqual(
-    defaultCityFilterTokens({ types: ['art', 'architecture', 'historic', 'garden'] }),
-    ['type:art', 'type:architecture'],
-  );
-  assert.deepEqual(defaultCityFilterTokens({ types: ['architecture', 'historic'] }), [
-    'type:architecture',
-  ]);
-  // a page where every event is art has no type buttons: nothing is picked
-  assert.deepEqual(defaultCityFilterTokens({ types: [] }), []);
-
+test('city pages open with no filter picked: every event shows', async () => {
   const page = await readFile(new URL('../src/app/CityEventsPage.tsx', import.meta.url), 'utf8');
   const header = await readFile(new URL('../src/app/SiteHeader.tsx', import.meta.url), 'utf8');
-  const grid = await readFile(new URL('../src/app/EventsGrid.tsx', import.meta.url), 'utf8');
-  assert.match(page, /defaultFilters={defaultFilters}/);
-  assert.match(page, /initialFilters={defaultFilters}/);
-  // a language switch keeps the reader's own picks (even none) over the default
+  const filters = await readFile(new URL('../src/lib/eventFilters.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /defaultFilters|initialFilters/);
+  assert.doesNotMatch(filters, /DEFAULT_CITY_FILTER_TYPES/);
+  // a language switch still keeps the reader's own picks
   assert.match(header, /handoff \? handoff\.categories\.filter\(isFilterToken\) : defaultFilters/);
-  assert.match(grid, /hidden={startsHidden\(event\)}/);
 });
 
 test('filter picks round-trip through the URL hash; defaults give a clean URL', async () => {
   const { filterHashFor, filtersFromHash, pickableFilters } = await import(
     new URL('../src/lib/eventFilters.ts', import.meta.url)
   );
+  // city pages: no defaults, nothing picked gives a clean URL
+  assert.equal(filterHashFor({ tokens: [], timing: '' }, []), '');
   const defaults = ['type:art', 'type:architecture'];
   assert.equal(
     filterHashFor({ tokens: ['type:architecture', 'type:art'], timing: '' }, defaults),

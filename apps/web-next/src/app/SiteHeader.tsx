@@ -42,7 +42,7 @@ type SiteHeaderProps = {
   locale: AppLocale;
   brandLabel: string;
   filterOptions?: FilterOptions;
-  // Filter tokens picked on a fresh load (city pages: lib/eventFilters defaultCityFilterTokens).
+  // Filter tokens picked on a fresh load. City pages pass none: every event shows (Dries 2026-11-16).
   defaultFilters?: readonly string[];
   venues?: HeaderVenue[];
   mapOpen: boolean;

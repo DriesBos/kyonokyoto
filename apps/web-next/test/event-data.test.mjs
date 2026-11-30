@@ -48,10 +48,9 @@ test('V2 event mapper preserves source, calendar, image and media contracts', as
   );
   assert.match(source, /translationFor\(event, locale\)/);
   assert.match(source, /dateOnlyInTimeZone/);
-  assert.match(
-    source,
-    /events\.filter\(\(event\) => event\.group === 'ongoing' && event\.endsSoon\)/,
-  );
+  // "Last week" events keep their normal place in the ongoing section (Dries, 2026-11-12).
+  assert.match(source, /\.\.\.events\.filter\(\(event\) => event\.group === 'ongoing'\),/);
+  assert.doesNotMatch(source, /event\.group === 'ongoing' && event\.endsSoon/);
   assert.match(source, /lat: truth\.lat/);
   assert.match(source, /lng: truth\.lng/);
   assert.match(
