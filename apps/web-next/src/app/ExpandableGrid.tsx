@@ -6,6 +6,9 @@ import { scrollHeaderOverlap } from '@/lib/mapOverlap';
 
 // Lets code outside the grid (the landing) open a card: dispatch with { detail: { eventId } }.
 export const EXPAND_EVENT_CARD_EVENT = 'kyo:expand-event-card';
+// Fired on window whenever the open card changes: { detail: { eventId: string | null } }. The map
+// (GoogleMapCanvas) uses it to show the open card's venue label.
+export const EVENT_CARD_OPENED_EVENT = 'kyo:event-card-opened';
 
 type Expansion = {
   expanded: boolean;
@@ -128,6 +131,16 @@ export default function ExpandableGrid({
     window.addEventListener(EXPAND_EVENT_CARD_EVENT, expand);
     return () => window.removeEventListener(EXPAND_EVENT_CARD_EVENT, expand);
   }, [detailsUrl]);
+
+  // Tell the map which card is open (or that none is), after React has rendered it.
+  const announcedId = useRef<string | null>(null);
+  useEffect(() => {
+    if (announcedId.current === activeId) return;
+    announcedId.current = activeId;
+    window.dispatchEvent(
+      new CustomEvent(EVENT_CARD_OPENED_EVENT, { detail: { eventId: activeId } }),
+    );
+  }, [activeId]);
 
   // An expanded card can move to a new row and end up partly off screen. Once the grid has laid
   // it out, scroll just enough to show it (nothing moves if it is already fully visible). The

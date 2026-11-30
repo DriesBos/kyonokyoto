@@ -30,7 +30,9 @@ import styles from './page.module.sass';
 
 // stable default, so the visit effect doesn't re-run on every render
 const noHeroOptions: BlocksLandingHeroOption[] = [];
-const slideHoldMs = 3000;
+// the first slide holds shorter so visitors see a second event early (Dries 2026-11-30)
+const firstSlideHoldMs = 1500;
+const slideHoldMs = 2500;
 // a box gets its next event once the image it just showed has faded out (.landingImage 400ms)
 const replaceAfterMs = 800;
 const exitMs = 500;
@@ -113,6 +115,7 @@ export default function BlocksLanding({
   const rootRef = useRef<HTMLElement>(null);
   const exitTimer = useRef<number | null>(null);
   const pendingScrollId = useRef<string | null>(null);
+  const firstHoldDone = useRef(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0, density: 1 });
   const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
@@ -372,12 +375,14 @@ export default function BlocksLanding({
 
   useEffect(() => {
     if (!introDone || hidden || exiting || hoverPaused || slides.length === 0) return;
+    const holdMs = firstHoldDone.current ? slideHoldMs : firstSlideHoldMs;
     const timer = window.setTimeout(() => {
       const slides = slidesRef.current;
       const current = activeIndex % slides.length;
       const next = nextReadySlideIndex(current, readySlides);
       setActiveIndex(next);
       if (next === current) return;
+      firstHoldDone.current = true;
       // the box just left gets the next pool event, once its image has faded out
       const leaving = slides[current].id;
       if (replaceTimer.current !== null) window.clearTimeout(replaceTimer.current);
@@ -389,7 +394,7 @@ export default function BlocksLanding({
           return replacement ? ids.map((id) => (id === leaving ? replacement : id)) : ids;
         });
       }, replaceAfterMs);
-    }, slideHoldMs);
+    }, holdMs);
     return () => window.clearTimeout(timer);
     // readySlides: a slide that finishes loading later joins the rotation on the next tick
   }, [

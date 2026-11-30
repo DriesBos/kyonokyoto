@@ -10,6 +10,7 @@ import {
   type MapsWindow as BaseMapsWindow,
 } from '@/lib/googleMapsLoader';
 import { scrollHeaderOverlap } from '@/lib/mapOverlap';
+import { EVENT_CARD_OPENED_EVENT } from './ExpandableGrid';
 import styles from './GoogleMapCanvas.module.sass';
 
 export type MapSource = {
@@ -300,18 +301,22 @@ export default function GoogleMapCanvas({
 
         // The venue picked on the map: its marker shows the venue name and its visible cards get the
         // inverted front (data-map-target), until the next click/tap anywhere or Escape.
+        // A venue picked from the list (its card opened) shows only the label: the card itself is
+        // already open, so it is not inverted, and clicks inside that card keep the label.
         let selectedId: string | null = null;
+        let selectedCardId: string | null = null;
         const markTargetCards = () => {
           document
             .querySelectorAll<HTMLElement>('[data-event-card][data-map-target]')
             .forEach((card) => card.removeAttribute('data-map-target'));
-          if (!selectedId) return;
+          if (!selectedId || selectedCardId) return;
           sourceCards(selectedId)
             .filter(isVisible)
             .forEach((card) => card.setAttribute('data-map-target', ''));
         };
-        const selectSource = (locationId: string | null) => {
+        const selectSource = (locationId: string | null, cardId: string | null = null) => {
           selectedId = locationId;
+          selectedCardId = locationId ? cardId : null;
           markTargetCards();
           applyFilters();
         };
@@ -514,9 +519,57 @@ export default function GoogleMapCanvas({
         });
         // Any new click/tap (on a card, the map, the header) or Escape ends the venue highlight.
         // A marker click lands after this pointerdown, so picking another venue still works.
-        const onPointerDown: EventListener = () => {
-          if (selectedId) selectSource(null);
+        const onPointerDown: EventListener = (event) => {
+          if (!selectedId) return;
+          if (selectedCardId) {
+            const card =
+              event.target instanceof Element
+                ? event.target.closest<HTMLElement>('[data-event-card]')
+                : null;
+            if (card?.dataset.eventId === selectedCardId) return;
+          }
+          selectSource(null);
         };
+        // A card opened in the list while the map is open: show its venue's label, and pan only if
+        // the marker is off the visible map (the zoom stays). A closed card, or one without a map
+        // location, clears the list pick.
+        const mapShown = () =>
+          viewport.clientWidth > 0 && viewport.clientHeight > 0 && !viewport.closest('[inert]');
+        const panToIfHidden = (record: (typeof markerRecords)[number]) => {
+          const dot = record.content.querySelector<HTMLElement>(`.${styles.markerDot}`);
+          const rect = (dot ?? record.content).getBoundingClientRect();
+          const bounds = viewport.getBoundingClientRect();
+          const safe = safeAreaInsets(viewport);
+          const inside =
+            rect.width > 0 &&
+            rect.left >= Math.max(bounds.left, safe.left) + FIT_PADDING &&
+            rect.right <= Math.min(bounds.right, window.innerWidth - safe.right) - FIT_PADDING &&
+            rect.top >= Math.max(bounds.top, safe.top) + FIT_PADDING &&
+            rect.bottom <= Math.min(bounds.bottom, window.innerHeight - safe.bottom) - FIT_PADDING;
+          if (!inside) map.panTo?.({ lat: record.source.lat, lng: record.source.lng });
+        };
+        const onCardOpened = (event: Event) => {
+          const eventId = (event as CustomEvent<{ eventId?: string | null }>).detail?.eventId;
+          if (!eventId) {
+            if (selectedCardId) selectSource(null);
+            return;
+          }
+          if (!mapShown()) return;
+          const card = document.querySelector<HTMLElement>(
+            `[data-event-card][data-event-id="${CSS.escape(eventId)}"]`,
+          );
+          const locationId = card?.dataset.mapLocationId;
+          const record = locationId
+            ? markerRecords.find(({ source }) => source.id === locationId)
+            : undefined;
+          if (!locationId || !record) {
+            if (selectedId) selectSource(null);
+            return;
+          }
+          selectSource(locationId, eventId);
+          if (!record.content.hasAttribute('data-hidden')) panToIfHidden(record);
+        };
+        window.addEventListener(EVENT_CARD_OPENED_EVENT, onCardOpened);
         const onKeyDown = (event: KeyboardEvent) => {
           if (event.key === 'Escape' && selectedId) selectSource(null);
         };
@@ -543,7 +596,9 @@ export default function GoogleMapCanvas({
           findMeButton.removeEventListener('click', onFindMe);
           document.removeEventListener('pointerdown', onPointerDown, true);
           document.removeEventListener('keydown', onKeyDown);
+          window.removeEventListener(EVENT_CARD_OPENED_EVENT, onCardOpened);
           selectedId = null;
+          selectedCardId = null;
           markTargetCards();
         };
       } catch (error) {
