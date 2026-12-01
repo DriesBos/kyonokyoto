@@ -76,3 +76,4 @@ test-results/
 apps/crawler/.instagram-token.json
 apps/crawler/.social-preview/
 .claude-*.tgz
+apps/web-next/public/build-commit.txt

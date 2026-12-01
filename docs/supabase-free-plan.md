@@ -1,7 +1,8 @@
 # Supabase Free plan limits
 
 KyoNoKyoto runs on the Supabase **Free plan**. Plan all work to stay within these limits, with
-headroom. Going over gets the whole project blocked until the next billing cycle (the 22nd).
+headroom. The grace period was used up in 2026, so going over now blocks the whole project at once,
+until the next billing cycle (the 30th of each month since the 2026-11-30 downgrade from Pro).
 
 | Resource                              | Free limit                              | Scope       |
 | ------------------------------------- | --------------------------------------- | ----------- |
@@ -17,7 +18,12 @@ headroom. Going over gets the whole project blocked until the next billing cycle
 | Log ingestion                         | 1 GB / month                            | per org     |
 
 Source: [supabase.com/pricing](https://supabase.com/pricing), checked 2026-11-08.
-Usage: [dashboard](https://supabase.com/dashboard/org/hfntokzgkcidqjjifrzk/usage).
+Usage: [dashboard](https://supabase.com/dashboard/org/hfntokzgkcidqjjifrzk/usage) (organization level,
+not in the project sidebar).
+
+Baseline, cycle 2026-10-30 to 2026-11-29 after card images moved off the bucket: egress about
+20-60 MB/day (~1.2 GB/month), cached egress under 50 MB/day, database 132 MB, storage about 300 MB.
+No automatic backups on Free.
 
 ## Before changing anything that touches Supabase
 

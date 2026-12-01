@@ -1,11 +1,16 @@
 [build]
   base = "."
-  command = "corepack pnpm install --frozen-lockfile && corepack pnpm --filter kyo-no-kyoto-web-next test && corepack pnpm --filter kyo-no-kyoto-web-next build"
+  # build-commit.txt records which commit the live site was built from; the ignore check reads it.
+  command = "echo \"$COMMIT_REF\" > apps/web-next/public/build-commit.txt && corepack pnpm install --frozen-lockfile && corepack pnpm --filter kyo-no-kyoto-web-next test && corepack pnpm --filter kyo-no-kyoto-web-next build"
   publish = "apps/web-next/.next"
   # Skip deploys when nothing the site builds from changed (e.g. crawler-only commits).
   # data/sources is excluded: the site reads source details from Supabase (public.source_profiles,
   # synced every crawl), so new or edited sources go live with the next scheduled crawl.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- apps/web-next packages data ':(exclude)data/sources' netlify.toml package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc"
+  # Production compares against the commit the live site was built from (build-commit.txt), not
+  # $CACHED_COMMIT_REF: that is the site's last build of any branch, usually the preview build of
+  # the same commit, which made every preview-to-main merge skip. If the file can't be read or
+  # the commit is unknown, git exits non-zero and the build runs.
+  ignore = "if [ \"$CONTEXT\" = production ]; then BASE=$(curl -sf --max-time 15 https://kyonokyoto.xyz/build-commit.txt) || exit 1; else BASE=$CACHED_COMMIT_REF; fi; git diff --quiet $BASE $COMMIT_REF -- apps/web-next packages data ':(exclude)data/sources' netlify.toml package.json pnpm-lock.yaml pnpm-workspace.yaml .nvmrc"
 
 [build.environment]
   NODE_VERSION = "22.23.4"
