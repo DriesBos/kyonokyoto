@@ -1949,9 +1949,12 @@
         "/exhibition/index.php",
         "/exhibition/index.php?m=future"
       ],
-      "notes": "Crawl both the current (index.php) and upcoming (index.php?m=future) exhibition index pages. Keep only the first extracted event image.",
+      "notes": "Crawl both the current (index.php) and upcoming (index.php?m=future) exhibition index pages. The future and past tabs are listings, not events: they are skipped as detail pages, because the future tab otherwise became a duplicate event titled after the page <title> with the first upcoming show's image and dates. Plain index.php and index.php?m=standing redirect to the current and permanent exhibition detail pages, so they stay. Keep only the first extracted event image.",
       "qa": {
         "image_rules": "Keep only the first extracted image for each event."
+      },
+      "crawl_hints": {
+        "skip_patterns": ["index.php?m=future", "index.php?m=past"]
       },
       "selectors": {
         "title": "table.exhibition_info tr:first-child td"

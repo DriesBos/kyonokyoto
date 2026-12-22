@@ -1238,21 +1238,30 @@
       "directions_query": "TAKEO Yodoyabashi MIHONCHO, Osaka",
       "lat": 34.68964,
       "lng": 135.50285,
-      "base_url": "https://www.takeo.co.jp/en/exhibition/",
-      "start_urls": ["https://www.takeo.co.jp/en/exhibition/"],
-      "allowed_domains": ["www.takeo.co.jp", "takeo.co.jp", "www.takeopapershow.com"],
+      "base_url": "https://takeopaper.com/en/finder/exhibition/",
+      "start_urls": ["https://takeopaper.com/en/finder/exhibition/"],
+      "allowed_domains": [
+        "takeopaper.com",
+        "www.takeo.co.jp",
+        "takeo.co.jp",
+        "www.takeopapershow.com"
+      ],
       "crawl_strategy": "listing-and-detail-pages",
-      "event_page_patterns": ["/en/exhibition/", "/exhibition/"],
-      "notes": "TAKEO exhibition index includes MIHONCHO and Yodoyabashi MIHONCHO paper/design exhibitions plus TAKEO PAPER SHOW.",
+      "event_page_patterns": ["/finder/exhibition/"],
+      "selectors": {
+        "description": ".exhibition-txt",
+        "images": ".exhibition-img img"
+      },
+      "notes": "TAKEO exhibition index includes MIHONCHO and Yodoyabashi MIHONCHO paper/design exhibitions plus TAKEO PAPER SHOW. Moved from takeo.co.jp to takeopaper.com/finder/exhibition/ in Dec 2026; the /en/ listing still shows Japanese text and links to the Japanese detail pages.",
       "beta": true,
       "locales": {
         "ja": {
-          "start_urls": ["https://www.takeo.co.jp/exhibition/"],
-          "event_page_patterns": ["/exhibition/"]
+          "start_urls": ["https://takeopaper.com/finder/exhibition/"],
+          "event_page_patterns": ["/finder/exhibition/"]
         },
         "en": {
-          "start_urls": ["https://www.takeo.co.jp/en/exhibition/"],
-          "event_page_patterns": ["/en/exhibition/"]
+          "start_urls": ["https://takeopaper.com/en/finder/exhibition/"],
+          "event_page_patterns": ["/finder/exhibition/"]
         }
       },
       "crawl_hints": {

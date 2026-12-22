@@ -229,8 +229,12 @@
         "event_category": ["exhibition"]
       },
       "is_active": true,
-      "primary_image_url": "http://www.kahitsukan.or.jp/kindai2026/EXT00901.jpg",
-      "image_urls": ["http://www.kahitsukan.or.jp/kindai2026/EXT00901.jpg"],
+      "primary_image_url": "/venues/kahitsukan-gallery.jpg",
+      "image_urls": [
+        "/venues/kahitsukan-gallery.jpg",
+        "/venues/kahitsukan-light-garden.jpg",
+        "/venues/kahitsukan-facade.jpg"
+      ],
       "description": {
         "en": "Although set in the heart of the lively Gion area, the museum offers you a quiet haven once you step inside. Its fifth floor features a Sun Garden and a tea arbor designed to allow visitors to view the exhibits in natural light. The museum holds special exhibitions of modern and contemporary paintings, crafts, photos, calligraphic works, and more, centering on the collections of works by Japanese-style painter Kagaku Murakami, oil painter Kaoru Yamaguchi, and multi-genre artist Rosanjin Kitaoji."
       },

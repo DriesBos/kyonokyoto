@@ -19,7 +19,7 @@ It is worth having explicit guardrails because crawler work drifts easily:
 
 Current repo state:
 
-- `apps/crawler/src/run-once.mjs` is the active local crawler pipeline
+- `apps/crawler/src/run-once.mjs` is the crawler CLI entry; pipeline in `crawl-source.mjs`, Crawl4AI renderer in `render.mjs`, static fetch in `fetch.mjs`
 - `data/sources/kyoto-sources.json` is the main source registry
 - `PLAN.md` calls for a future `Crawl4AI` worker hosted separately
 
@@ -78,7 +78,7 @@ If browser rendering becomes the default for a source, document why in source no
 
 Current lazy-image policy:
 
-- `apps/crawler/src/run-once.mjs` still uses static HTML as the first pass.
+- The crawler (`apps/crawler/src/fetch.mjs`) still uses static HTML as the first pass.
 - With `CRAWL4AI_RENDER_MODE=auto`, detail pages that extract no image or valid title are retried through `apps/crawler/src/crawl4ai-fetch.py`.
 - With `CRAWL4AI_RENDER_MODE=auto`, listing or detail pages classified as `js_shell` or `empty_or_suspicious` are retried through Crawl4AI before extraction continues.
 - Crawl4AI retry supports source-specific `wait_for`, `wait_for_images`, and `scan_full_page`. Full-page scanning stays off by default; rendered media still feeds existing deterministic image selection.

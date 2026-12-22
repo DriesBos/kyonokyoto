@@ -2,7 +2,7 @@
 
 Multi-city cultural events app for Kyoto, Osaka, Tokyo, and Hong Kong.
 
-Source JSON defines venue truth. VPS crawler fetches event pages, stores normalized events and raw evidence in Supabase, and Next.js serves city/locale routes from Netlify SSR with CDN revalidation.
+Source JSON defines venue truth. VPS crawler fetches event pages, stores normalized events in Supabase (page HTML stays on the VPS disk as short-lived debug snapshots), and Next.js serves city/locale routes from Netlify SSR with CDN revalidation.
 
 ## Structure
 

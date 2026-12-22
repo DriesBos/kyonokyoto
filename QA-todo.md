@@ -4,6 +4,15 @@ Update this file whenever source JSON changes or test crawls run.
 
 ## Operations
 
+2026-12-22 Osaka `takeo-exhibitions`: www.takeo.co.jp/exhibition/ now 301-redirects to takeopaper.com/finder/exhibition/, which every Osaka crawl since Dec 16 blocked as outside `allowed_domains`. Moved start URLs (JA `takeopaper.com/finder/exhibition/`, EN `takeopaper.com/en/finder/exhibition/`), added `takeopaper.com` to `allowed_domains` and Netlify `remote_images`, set detail pattern `/finder/exhibition/`, added selectors `description: .exhibition-txt` and `images: .exhibition-img img` (generic picked the search icon and boilerplate og description). Checked with `selectors:inspect --from=live` only: 13 detail URLs found, 3 sampled, 0 invalid fields, real key visuals. Takes effect at next scheduled Osaka crawl after reaching main. Stays beta.
+
+- Needs check: EN listing shows Japanese text and links to JA detail pages, so both locales crawl the same Japanese pages. Listing mixes non-Osaka shows (Tokyo MIHONCHO, Sendai, Nagoya, Kanazawa paper show); needs a venue filter or skip pattern after first crawl. `&times;` left undecoded in one description in the inspect output; confirm on saved record.
+
+2026-12-21 temple venue names: EN pages show temple and shrine names from `data/temple-venue-names.json` (hand-written, since machine translation gets temple readings wrong). Added Sanjusangen-do and 13 more (65 names). The crawler (`apps/crawler/src/temple-sources.mjs`) now logs `[temple-sources] … no English name for venue "…"` for any venue missing from the file; check crawl logs for these.
+
+- Needs check: English readings for 10 temples still missing from the file (readings unsure): 信行寺, 善福寺, 大頂寺, 宝林寺, 宝蔵寺, 正法寺, 法常寺, 浄国寺, 神蔵寺, 護聖寺. Confirm each reading on the temple's own site or signage, then add it as "X-ji Temple".
+- Verify the 13 added on 2026-12-21: To-ji, Chion-in, Iwashimizu Hachimangu Shrine, Shoren-in, Shinnyo-do, Koun-ji, Reizei Family Residence, Omotesenke Kitayama Kaikan, Shokado Garden and Art Museum, Kameyama Castle Ruins, Rinsho-in, Kyusho-in, Zenporitsu-ji.
+
 2026-11-10 venue Instagram handles: Added `"instagram"` to 130 of 182 sources in `data/sources/*-sources.json`, found by `scripts/find-instagram-handles.mjs` (scans each venue's homepage and first start URL for instagram.com links; run from the repo root on the Mac, report in `data/instagram-handles-report.json`). Used as `@handle` in Instagram post captions. Picked by hand where the site linked several accounts: art-collaboration-kyoto, gallery-yamahon, sibasi, wa-gallery-osaka, pola-museum-annex, koki-arts, hkdi-gallery, hong-kong-arts-centre.
 
 - Verify: `scai-piramide` and `scai-park` share @scaithebathhouse; `taka-ishii-gallery` and `taka-ishii-gallery-tokyo` share @takaishiigallery. Global brand accounts: `david-zwirner` @davidzwirner, `white-cube-hong-kong` @whitecube, `karimoku-commons-kyoto` @karimoku_official, `parco-hall-shinsaibashi` @parco_art. `oi-art-space` got @apohere.hk.

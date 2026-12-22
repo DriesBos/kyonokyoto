@@ -129,7 +129,7 @@ Use selectors when page structure is simple and stable:
 
 Supported selector style: `#id`, `.class`, `tag`, `tag.class`, and descendants like `#events a.event-link`.
 
-If date parsing or page layout is weird, add source-specific extractor code and tests instead.
+If date parsing or page layout is weird, add source-specific extractor code (`apps/crawler/src/extractors/<venue>.mjs`, registered in `extractors/index.mjs`) and tests instead.
 
 ### Event images
 

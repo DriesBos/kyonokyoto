@@ -49,7 +49,7 @@ node scripts/run-crawl-cycle.mjs --city=tokyo
 pnpm --filter kyo-no-kyoto-crawler crawl:replay -- --city=kyoto
 ```
 
-Replace `kyoto` with `osaka` or `tokyo`. Replay reads latest stored detail HTML and does not write events.
+Replace `kyoto` with `osaka` or `tokyo`. Replay reads the latest detail HTML from the crawler's local page snapshots (`apps/crawler/.cache/raw-pages/`, so run it on the VPS) and does not write events.
 
 ## Option B: Schedule Truth Rollout
 
@@ -105,7 +105,7 @@ Do not drop legacy columns before one successful production crawl.
 
 ## Option D: Split Crawler Internals
 
-Status: started; continue after schedule truth rollout.
+Status: started; continue after schedule truth rollout. 2026-12-22: `run-once.mjs` split mechanically into modules under `src/` (fetch, render, dates, images, db, translations, crawl-source, …) and `src/extractors/` (one file per venue, maps in `extractors/index.mjs`); `run-once.mjs` is now the CLI entry and re-exports.
 
 First split:
 
