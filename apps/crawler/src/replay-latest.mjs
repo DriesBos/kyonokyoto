@@ -9,6 +9,7 @@ import {
   extractGenericEvent,
   hasValidEventTitle,
 } from './run-once.mjs';
+import { rawSnapshotDir, readRawSnapshots } from './raw-snapshots.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const envPath = resolve(__dirname, '..', '.env');
@@ -109,21 +110,23 @@ async function main() {
   }
 
   const inFilter = `in.(${sourceIds.join(',')})`;
-  const [rawPages, storedEvents] = await Promise.all([
-    restGet(
-      env,
-      `raw_pages?select=id,source_id,url,raw_html,fetched_at&source_id=${inFilter}&page_kind=eq.detail&order=fetched_at.desc&limit=${limit}`,
+  // Page HTML comes from the crawler's local snapshots (raw-snapshots.mjs), so replay runs where
+  // the crawler runs: on the VPS.
+  const [snapshotsBySource, storedEvents] = await Promise.all([
+    Promise.all(
+      sourceIds.map((sourceId) => readRawSnapshots(env, sourceId, { pageKind: 'detail', limit })),
     ),
     restGet(
       env,
       `events?select=raw_page_id,source_id,title,start_date,end_date,schedule_type,occurrence_dates,description,primary_image_url,image_urls,status&source_id=${inFilter}&limit=${limit}`,
     ),
   ]);
-
-  const latestPages = new Map();
-  for (const page of rawPages) {
-    const key = `${page.source_id}\n${page.url}`;
-    if (!latestPages.has(key)) latestPages.set(key, page);
+  const pages = snapshotsBySource
+    .flat()
+    .sort((a, b) => String(b.fetched_at).localeCompare(String(a.fetched_at)))
+    .slice(0, limit);
+  if (!pages.length) {
+    console.warn(`No page snapshots in ${rawSnapshotDir(env)}; replay needs the crawler's disk.`);
   }
 
   const sourceById = new Map(sources.map((source) => [source.id, source]));
@@ -132,18 +135,18 @@ async function main() {
   );
   const results = [];
 
-  for (const page of latestPages.values()) {
+  for (const page of pages) {
     const source = sourceById.get(page.source_id);
-    if (!source || !page.raw_html) continue;
+    if (!source || !page.html) continue;
 
     try {
       const extractor = eventExtractors[source.slug] ?? extractGenericEvent;
       const extracted = assessEventTitle(
-        extractor(page.raw_html, source, page.url, {}),
+        extractor(page.html, source, page.url, {}),
         source,
         extractor === extractGenericEvent ? 'generic_fallback' : 'source_specific_extractor',
       );
-      const stored = eventByRawPageId.get(page.id);
+      const stored = eventByRawPageId.get(page.raw_page_id);
       results.push({
         source: source.slug,
         url: page.url,

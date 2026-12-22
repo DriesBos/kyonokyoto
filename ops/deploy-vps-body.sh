@@ -18,10 +18,17 @@ fi
 # re-arms or shifts the regular crawl cadence. `enable --now` is a no-op for
 # timers that are already active.
 units_changed=0
+changed_calendar_timers=()
 install_unit() {
   if ! cmp -s "$1" "$2"; then
     sudo -n install -m 0644 "$1" "$2"
     units_changed=1
+    # A running timer keeps its old schedule until restarted. Restarting a calendar timer only
+    # recomputes its next slot; a monotonic timer (Kyoto, OnActiveSec) would start a crawl, so
+    # those are left to pick the change up at the next boot.
+    if [[ "$2" == *.timer ]] && grep -q '^OnCalendar=' "$1" && ! grep -q '^OnActiveSec=' "$1"; then
+      changed_calendar_timers+=("$(basename "$2")")
+    fi
   fi
 }
 install_unit \
@@ -57,6 +64,9 @@ sudo -n systemctl enable --now \
   kyo-no-kyoto-crawl@hong-kong.timer \
   kyo-no-kyoto-storage-maintenance.timer \
   kyo-no-kyoto-social.timer
+if ((${#changed_calendar_timers[@]})); then
+  sudo -n systemctl restart "${changed_calendar_timers[@]}"
+fi
 
 sudo -n install -m 0755 "$repo/ops/deploy-vps.sh" /usr/local/bin/kyo-vps-deploy
 

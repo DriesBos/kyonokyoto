@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { inlineCheckImage } from './event-media.mjs';
 import { checkLandingImages } from './landing-image-check.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -27,14 +28,19 @@ const TAG_KEYS = [
   'image_confidence',
 ];
 
-// The first three images lose their tags so checkLandingImages classifies them again.
+// The first three images lose their tags, and any count of failed checks, so checkLandingImages
+// classifies them again.
 export const withoutTags = (eventRow) => {
   const checked = new Set((eventRow.image_urls ?? []).slice(0, 3));
   return {
     ...eventRow,
     image_metadata: (eventRow.image_metadata ?? []).map((image) =>
       checked.has(image.url)
-        ? Object.fromEntries(Object.entries(image).filter(([key]) => !TAG_KEYS.includes(key)))
+        ? Object.fromEntries(
+            Object.entries(image).filter(
+              ([key]) => !TAG_KEYS.includes(key) && key !== 'image_check_attempts',
+            ),
+          )
         : image,
     ),
   };
@@ -45,12 +51,14 @@ export const keepOldTagsOnFailure = (original, rechecked) =>
   rechecked.map((image) => {
     if (typeof image.image_score === 'number') return image;
     const old = (original ?? []).find((item) => item.url === image.url);
-    return old
-      ? {
-          ...image,
-          ...Object.fromEntries(TAG_KEYS.filter((key) => key in old).map((key) => [key, old[key]])),
-        }
-      : image;
+    if (!old) return image;
+    const merged = {
+      ...image,
+      ...Object.fromEntries(TAG_KEYS.filter((key) => key in old).map((key) => [key, old[key]])),
+    };
+    // tagged again from the old tags: the failed-check count no longer means anything
+    if (typeof merged.image_score === 'number') delete merged.image_check_attempts;
+    return merged;
   });
 
 export const imagesToCheck = (eventRow) => {
@@ -117,10 +125,12 @@ async function main() {
   );
   if (dryRun) return;
 
+  const userAgent = env.CRAWLER_USER_AGENT ?? 'kyo-no-kyoto-bot/0.1';
   let done = 0;
   for (const row of events) {
     const next = await checkLandingImages(withoutTags(row), null, {
       env,
+      inlineImageFn: (imageUrl) => inlineCheckImage(imageUrl, userAgent, env),
       log: (message) => console.log(message),
     });
     await supabaseRequest(env, `events?id=eq.${row.id}`, {

@@ -1,9 +1,11 @@
 [Unit]
-Description=Run Hong Kong crawl cycle every 36 hours
+Description=Run Hong Kong crawl cycle once a week
 
+# Weekly while Hong Kong is not shown on production (Dries 2026-12-22). A calendar timer keeps its
+# slot across reboots and deploys; Persistent runs a slot missed while the server was down.
 [Timer]
-OnActiveSec=7h40m
-OnUnitActiveSec=36h
+OnCalendar=Fri *-*-* 03:00:00 Asia/Tokyo
+Persistent=true
 Unit=kyo-no-kyoto-crawl@hong-kong.service
 
 [Install]

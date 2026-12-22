@@ -91,7 +91,8 @@ export const loadRatingExamples = (path = ratingsPath) => {
 };
 
 // Message content: stable prompt + examples first (cached prefix), the image to judge last.
-export const verdictContent = (env, imageUrl, examples = []) => {
+// inlineImage ({ media_type, data }) sends the crawler's own copy instead of a URL to fetch.
+export const verdictContent = (env, imageUrl, examples = [], inlineImage = null) => {
   const content = [{ type: 'text', text: verdictPrompt }];
   if (examples.length) {
     content.push({ type: 'text', text: examplesIntro });
@@ -111,7 +112,12 @@ export const verdictContent = (env, imageUrl, examples = []) => {
   };
   content.push(
     { type: 'text', text: targetIntro },
-    { type: 'image', source: { type: 'url', url: landingCheckImageUrl(env, imageUrl) } },
+    {
+      type: 'image',
+      source: inlineImage
+        ? { type: 'base64', media_type: inlineImage.media_type, data: inlineImage.data }
+        : { type: 'url', url: landingCheckImageUrl(env, imageUrl) },
+    },
   );
   return content;
 };
@@ -134,6 +140,47 @@ export const imageTagsFromVerdict = (verdict) => {
 // Fully tagged = checked with the current tag set (landing_ok alone is the older check).
 export const hasImageTags = (image) =>
   typeof image?.landing_ok === 'boolean' && typeof image?.image_score === 'number';
+
+// An image the model cannot judge (it will not load, or the answer is unusable) is tried on this
+// many crawls, then left untagged for good. The count is stored on its image_metadata entry as
+// image_check_attempts. `pnpm images:recheck` starts such images over.
+export const MAX_IMAGE_CHECK_ATTEMPTS = 3;
+
+export const imageCheckAttempts = (image) =>
+  Number.isInteger(image?.image_check_attempts) && image.image_check_attempts > 0
+    ? image.image_check_attempts
+    : 0;
+
+// Only failures about the image itself count as an attempt: the API rejecting the request (400,
+// for example an image it cannot download or read) or the upload being too large (413). Outages,
+// rate limits and key or billing problems (401, 403, 429, 5xx, network) never use one up.
+const isImageFailure = (error) => error?.status === 400 || error?.status === 413;
+
+// True when an API error names this content block, as in paths: ["messages.0.content.15"].
+const errorNamesContentBlock = (error, index) =>
+  new RegExp(`messages\\.0\\.content\\.${index}(?!\\d)`).test(String(error?.message ?? ''));
+
+// The model fetches each image through the site's image CDN. That fetch fails for some images:
+// the publisher refuses the CDN (Kyoto Travel answers it with 403), the host is not on the CDN
+// allowlist yet, a robots rule stops the model's fetcher, or the file is in a format the API will
+// not take. The crawler can reach all of those itself, so it then sends its own small JPEG copy
+// (inlineImageFn, see inlineCheckImage in event-media.mjs).
+async function classifyWithOwnCopy(classifyFn, inlineImageFn, imageUrl, env, log) {
+  try {
+    return await classifyFn(imageUrl, env);
+  } catch (error) {
+    if (!inlineImageFn || !isImageFailure(error)) throw error;
+    const inlineImage = await inlineImageFn(imageUrl).catch(() => null);
+    if (!inlineImage) throw error;
+    log(`image check sends the crawler's own copy: ${imageUrl}`);
+    return classifyFn(imageUrl, env, { inlineImage });
+  }
+}
+
+const withoutAttempts = (image) => {
+  const { image_check_attempts: _attempts, ...rest } = image;
+  return rest;
+};
 
 let anthropicClient = null;
 const defaultClient = async (env) => {
@@ -163,31 +210,43 @@ export const cdnSourceUrl = (imageUrl) => {
 };
 
 // Claude fetches the image through the site's Netlify Image CDN at a modest size: small, fast and
-// it works for museum hosts that block fetchers outside Japan once they are rehosted.
+// it works for museum hosts that block fetchers outside Japan once they are rehosted. JPEG is
+// asked for by name: left to choose, the CDN sometimes answers with AVIF, which the API rejects.
 export const landingCheckImageUrl = (env, imageUrl) => {
   const origin = (env.SITE_URL || 'https://kyonokyoto.xyz').replace(/\/+$/, '');
-  return `${origin}/.netlify/images?${new URLSearchParams({ url: cdnSourceUrl(imageUrl), w: '1024', q: '70' })}`;
+  return `${origin}/.netlify/images?${new URLSearchParams({ url: cdnSourceUrl(imageUrl), w: '1024', q: '70', fm: 'jpg' })}`;
 };
 
 export async function classifyLandingImage(
   imageUrl,
   env,
-  clientFn = defaultClient,
-  examplesFn = loadRatingExamples,
+  { clientFn = defaultClient, examplesFn = loadRatingExamples, inlineImage = null } = {},
 ) {
   const client = await clientFn(env);
   const examples = env.IMAGE_CHECK_EXAMPLES === '0' ? [] : await examplesFn();
-  const response = await client.messages.create({
-    model: LANDING_CHECK_MODEL,
-    max_tokens: 1024,
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: verdictSchema } },
-    messages: [
-      {
-        role: 'user',
-        content: verdictContent(env, imageUrl, examples),
-      },
-    ],
-  });
+  const ask = (content) =>
+    client.messages.create({
+      model: LANDING_CHECK_MODEL,
+      max_tokens: 1024,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: verdictSchema } },
+      messages: [{ role: 'user', content }],
+    });
+  const content = verdictContent(env, imageUrl, examples, inlineImage);
+  let response;
+  try {
+    response = await ask(content);
+  } catch (error) {
+    // The editor's example images go with every request, so a dead example would fail them all.
+    // Unless the error names the image being judged (the last block), ask once without examples.
+    if (
+      !examples.length ||
+      !isImageFailure(error) ||
+      errorNamesContentBlock(error, content.length - 1)
+    ) {
+      throw error;
+    }
+    response = await ask(verdictContent(env, imageUrl, [], inlineImage));
+  }
   if (response.stop_reason !== 'end_turn') return null;
   const text = response.content.find((block) => block.type === 'text')?.text;
   try {
@@ -223,6 +282,7 @@ export async function checkLandingImages(
     lookupVerdictFn,
     classifyFn = classifyLandingImage,
     deadImageFn = isDeadImage,
+    inlineImageFn = null,
     log = () => {},
   } = {},
 ) {
@@ -238,10 +298,17 @@ export async function checkLandingImages(
       nextMetadata.push(image);
       continue;
     }
+    let attempts = imageCheckAttempts(image);
+    const failedOnce = () => ({ ...image, image_check_attempts: attempts + 1 });
     try {
       const known = lookupVerdictFn ? await lookupVerdictFn(image.url) : null;
       if (hasImageTags(known)) {
-        nextMetadata.push({ ...image, ...pickTags(known) });
+        nextMetadata.push({ ...withoutAttempts(image), ...pickTags(known) });
+        continue;
+      }
+      attempts = Math.max(attempts, imageCheckAttempts(known));
+      if (attempts >= MAX_IMAGE_CHECK_ATTEMPTS) {
+        nextMetadata.push({ ...image, image_check_attempts: attempts });
         continue;
       }
       if (await deadImageFn(env, image.url)) {
@@ -249,18 +316,28 @@ export async function checkLandingImages(
         deadUrls.add(image.url);
         continue;
       }
-      const verdict = await classifyFn(image.url, env);
+      const verdict = await classifyWithOwnCopy(classifyFn, inlineImageFn, image.url, env, log);
       const tags = imageTagsFromVerdict(verdict);
       if (tags) {
         log(
           `image check ${tags.landing_ok ? 'clean' : 'rejected'} ${tags.image_subject}/${tags.image_busyness}/${tags.image_score} (${tags.image_confidence}): ${image.url} (${verdict.reason})`,
         );
+        nextMetadata.push({ ...withoutAttempts(image), ...tags });
+      } else {
+        log(
+          `image check gave no usable answer (try ${attempts + 1} of ${MAX_IMAGE_CHECK_ATTEMPTS}): ${image.url}`,
+        );
+        nextMetadata.push(failedOnce());
       }
-      nextMetadata.push(tags ? { ...image, ...tags } : image);
     } catch (error) {
-      // leave it unchecked; the next crawl tries again
-      log(`image check failed for ${image.url}: ${error instanceof Error ? error.message : error}`);
-      nextMetadata.push(image);
+      const counts = isImageFailure(error);
+      log(
+        `image check failed for ${image.url}${counts ? ` (try ${attempts + 1} of ${MAX_IMAGE_CHECK_ATTEMPTS})` : ''}: ${error instanceof Error ? error.message : error}`,
+      );
+      // other failures leave it as it was; the next crawl tries again
+      nextMetadata.push(
+        counts ? failedOnce() : attempts ? { ...image, image_check_attempts: attempts } : image,
+      );
     }
   }
   if (!deadUrls.size) return { ...eventData, image_metadata: nextMetadata };

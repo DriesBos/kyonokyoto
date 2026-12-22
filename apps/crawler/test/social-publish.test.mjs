@@ -32,7 +32,7 @@ test('a landscape photo gets meta and title, box at the top of the post', () => 
 test('taller photos drop the meta, then show only the meta, then do not fit', () => {
   const at = (ratio) =>
     layoutSocialPost({ layout: 'inset', imageWidth: 1000, imageHeight: 1000 * ratio, ...both });
-  const fits = [0.6, 0.85, 0.95, 1.05, 1.2].map((ratio) => {
+  const fits = [0.6, 0.85, 0.95, 1.1, 1.18, 1.25].map((ratio) => {
     const result = at(ratio);
     return result.ok ? `${result.showMeta ? 'm' : ''}${result.showTitle ? 't' : ''}` : 'no';
   });
@@ -80,7 +80,7 @@ test('text wraps with the font, and Japanese titles are left out', async () => {
   assert.equal(japanese.title, null);
 });
 
-test('renders a 1080 x 1350 JPEG with the photo inside the box', async () => {
+test('renders a 1080 x 1440 JPEG with the photo inside the box', async () => {
   const photo = await sharp({
     create: { width: 1600, height: 1000, channels: 3, background: '#2050c0' },
   })
@@ -97,7 +97,7 @@ test('renders a 1080 x 1350 JPEG with the photo inside the box', async () => {
     imageBytes: photo,
   });
   const { data, info } = await sharp(jpeg).raw().toBuffer({ resolveWithObject: true });
-  assert.deepEqual([info.width, info.height], [1080, 1350]);
+  assert.deepEqual([info.width, info.height], [1080, 1440]);
   const result = layoutSocialPost({
     imageWidth: 1600,
     imageHeight: 1000,

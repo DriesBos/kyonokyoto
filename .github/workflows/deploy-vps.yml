@@ -5,14 +5,11 @@ on:
   push:
     branches:
       - main
+      - preview
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: deploy-crawler-vps
-  cancel-in-progress: false
 
 jobs:
   verify:
@@ -57,9 +54,14 @@ jobs:
   deploy:
     name: Fast-forward VPS
     needs: verify
-    if: github.event_name != 'pull_request'
+    # Only main reaches the VPS; preview pushes and pull requests stop after verify.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 70
+    # One VPS deploy at a time (the script waits for running crawls); verify runs are not queued.
+    concurrency:
+      group: deploy-crawler-vps
+      cancel-in-progress: false
     steps:
       - name: Configure restricted SSH key
         env:

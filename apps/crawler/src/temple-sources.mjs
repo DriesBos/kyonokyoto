@@ -1,4 +1,25 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// English names the web shows on EN pages for these venues (web-next cityEvents localizedVenueName).
+// The crawler only reports venues missing from it, so a new temple gets a hand-written name added
+// (machine translation gets temple readings wrong).
+const venueNameKey = (name) => name.normalize('NFKC').replace(/\s+/g, '');
+const englishVenueNames = new Set(
+  Object.keys(
+    JSON.parse(
+      readFileSync(new URL('../../../data/temple-venue-names.json', import.meta.url), 'utf8'),
+    ),
+  ).map(venueNameKey),
+);
+const reportedVenueNames = new Set();
+const reportMissingEnglishVenueName = (venue, slug) => {
+  if (!venue || englishVenueNames.has(venueNameKey(venue)) || reportedVenueNames.has(venue)) return;
+  reportedVenueNames.add(venue);
+  console.warn(
+    `[temple-sources] ${slug}: no English name for venue "${venue}"; add it to data/temple-venue-names.json`,
+  );
+};
 
 const SLUGS = [
   'kyoto-kobunka',
@@ -441,6 +462,7 @@ export function createTempleSourceAdapters({
         const lat = Number(ldGeo?.latitude ?? mapCoords?.[1]) || null;
         const lng = Number(ldGeo?.longitude ?? mapCoords?.[2]) || null;
         if (!venue) warnings.push('missing-event-venue');
+        reportMissingEnglishVenueName(venue, slug);
         if (!address) warnings.push('missing-event-address');
         // Names from publisher or unrelated footer never become venue coordinates/address.
         const imageUrls = images(html, url, slug);

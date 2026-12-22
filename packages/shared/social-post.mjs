@@ -1,4 +1,4 @@
-// Instagram post renderer (1080 x 1350, 4:5), after Dries's Figma frames 646:2451 (inset) and
+// Instagram post renderer (1080 x 1440, 3:4, the aspect Instagram shows in the profile grid), after Dries's Figma frames 646:2451 (inset) and
 // 646:2458 (flush): an event-card box with the photo at its own aspect ratio, then the meta
 // (venue + date, uppercase) and the title. The box is as tall as its content and sits at the top. The photo is never cropped.
 //
@@ -7,7 +7,7 @@
 // Text is drawn as glyph paths measured with fontkit (measureSocialText takes the opened font),
 // so no font has to be installed where the SVG is rendered.
 
-export const SOCIAL_SIZE = { width: 1080, height: 1350 };
+export const SOCIAL_SIZE = { width: 1080, height: 1440 };
 
 // Measured from the Figma frames (px on the 1080 canvas).
 export const SOCIAL_STYLE = {
@@ -39,7 +39,7 @@ export const SOCIAL_CITY_COLORS = {
   tokyo: '#006fd6',
   'hong-kong': '#8c6500',
 };
-export const SOCIAL_BACKGROUND = '#efefef';
+export const SOCIAL_BACKGROUND = '#ffffff';
 
 export const SOCIAL_LAYOUTS = {
   inset: { margin: 48 }, // the box floats inside the post

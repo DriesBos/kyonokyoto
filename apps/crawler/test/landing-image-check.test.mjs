@@ -98,6 +98,220 @@ test('image check skips missing keys, IMAGE_CHECK=0 and failed calls', async () 
     },
   });
   assert.ok(failed.image_metadata.every((image) => image.landing_ok === undefined));
+  // an outage is not the image's fault: nothing is counted
+  assert.ok(failed.image_metadata.every((image) => image.image_check_attempts === undefined));
+});
+
+const rejected = () => Object.assign(new Error('Unable to download the file'), { status: 400 });
+const verdict = { clean: true, subject: 'artwork', busyness: 'calm', score: 7, confidence: 'high' };
+
+test('image check counts failures about the image and stops after three tries', async () => {
+  const calls = [];
+  const first = await checkLandingImages(event, source, {
+    env,
+    deadImageFn: alive,
+    classifyFn: async (url, callEnv) => {
+      calls.push([url, callEnv.IMAGE_CHECK_EXAMPLES]);
+      throw rejected();
+    },
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(
+    first.image_metadata.map((image) => image.image_check_attempts),
+    [1, 1, 1, undefined],
+  );
+
+  // later crawls start from the stored count
+  const stored = { 'https://img.test/a.jpg': 2, 'https://img.test/b.jpg': 3 };
+  const lookupVerdictFn = async (url) =>
+    stored[url] ? { url, image_check_attempts: stored[url] } : null;
+  const classified = [];
+  const deadChecked = [];
+  const later = await checkLandingImages(event, source, {
+    env,
+    lookupVerdictFn,
+    deadImageFn: async (_env, url) => {
+      deadChecked.push(url);
+      return false;
+    },
+    classifyFn: async (url) => {
+      classified.push(url);
+      if (url.endsWith('c.jpg')) return null;
+      throw rejected();
+    },
+  });
+  assert.deepEqual(
+    later.image_metadata.map((image) => image.image_check_attempts),
+    [3, 3, 1, undefined],
+  );
+  // b reached the limit earlier: no request of any kind for it
+  assert.ok(!classified.includes('https://img.test/b.jpg'));
+  assert.ok(!deadChecked.includes('https://img.test/b.jpg'));
+  assert.ok(later.image_metadata.every((image) => image.landing_ok === undefined));
+});
+
+test('a rejected request is asked again without examples unless it names the judged image', async () => {
+  const { classifyLandingImage } = await import('../src/landing-image-check.mjs');
+  const examplesFn = async () => [{ url: 'https://img.test/example.jpg', rating: 2 }];
+  const answer = {
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify({ ...verdict, reason: 'ok' }) }],
+  };
+  const apiError = (block) =>
+    Object.assign(
+      new Error(
+        `400 {"error":{"message":"Unable to download the file.","details":{"paths":["messages.0.content.${block}"]}}}`,
+      ),
+      { status: 400 },
+    );
+  const clientFor = (failures) => {
+    const sent = [];
+    const client = {
+      messages: {
+        create: async (request) => {
+          sent.push(request.messages[0].content);
+          const failure = failures.shift();
+          if (failure) throw failure;
+          return answer;
+        },
+      },
+    };
+    return { sent, clientFn: async () => client };
+  };
+  // content: prompt, examples intro, example image, its rating, target intro, target image
+  const targetBlock = 5;
+
+  // a dead example image (block 2): the second request has no examples and succeeds
+  const deadExample = clientFor([apiError(2)]);
+  const judged = await classifyLandingImage('https://img.test/a.jpg', env, {
+    clientFn: deadExample.clientFn,
+    examplesFn,
+  });
+  assert.equal(judged.score, 7);
+  assert.deepEqual(
+    deadExample.sent.map((content) => content.length),
+    [targetBlock + 1, 3],
+  );
+
+  // the judged image itself is the problem: no second request
+  const deadTarget = clientFor([apiError(targetBlock)]);
+  await assert.rejects(
+    classifyLandingImage('https://img.test/a.jpg', env, {
+      clientFn: deadTarget.clientFn,
+      examplesFn,
+    }),
+    /Unable to download/,
+  );
+  assert.equal(deadTarget.sent.length, 1);
+
+  // outages are never retried here (the SDK already retries those)
+  const outage = clientFor([Object.assign(new Error('529 overloaded'), { status: 529 })]);
+  await assert.rejects(
+    classifyLandingImage('https://img.test/a.jpg', env, { clientFn: outage.clientFn, examplesFn }),
+    /overloaded/,
+  );
+  assert.equal(outage.sent.length, 1);
+});
+
+test("image check sends the crawler's own copy when the model cannot fetch the image", async () => {
+  const { classifyLandingImage, verdictContent } = await import('../src/landing-image-check.mjs');
+  const inline = { media_type: 'image/jpeg', data: 'QUJD' };
+  const asked = [];
+  const downloads = [];
+  const result = await checkLandingImages(event, source, {
+    env,
+    deadImageFn: alive,
+    inlineImageFn: async (url) => {
+      downloads.push(url);
+      if (url.endsWith('b.jpg')) throw new Error('offline');
+      return url.endsWith('c.jpg') ? null : inline;
+    },
+    classifyFn: async (url, _env, options = {}) => {
+      asked.push([url, options.inlineImage ?? null]);
+      if (!options.inlineImage) throw rejected();
+      return { ...verdict, reason: 'ok' };
+    },
+  });
+  // a: judged from the crawler's copy. b and c: no copy to send, so the failure is counted.
+  assert.deepEqual(
+    result.image_metadata.map((image) => [image.image_score, image.image_check_attempts]),
+    [
+      [7, undefined],
+      [undefined, 1],
+      [undefined, 1],
+      [undefined, undefined],
+    ],
+  );
+  assert.deepEqual(downloads, [
+    'https://img.test/a.jpg',
+    'https://img.test/b.jpg',
+    'https://img.test/c.jpg',
+  ]);
+  assert.deepEqual(asked.filter(([, sent]) => sent).length, 1);
+
+  // an outage never triggers a download
+  await checkLandingImages(event, source, {
+    env,
+    deadImageFn: alive,
+    inlineImageFn: async () => assert.fail('no download'),
+    classifyFn: async () => {
+      throw new Error('overloaded');
+    },
+  });
+
+  // the copy replaces the URL in the request
+  const content = verdictContent(env, 'https://img.test/a.jpg', [], inline);
+  assert.deepEqual(content.at(-1), {
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' },
+  });
+  const sent = [];
+  await classifyLandingImage('https://img.test/a.jpg', env, {
+    inlineImage: inline,
+    examplesFn: async () => [],
+    clientFn: async () => ({
+      messages: {
+        create: async (request) => {
+          sent.push(request.messages[0].content.at(-1).source.type);
+          return { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"clean":true}' }] };
+        },
+      },
+    }),
+  });
+  assert.deepEqual(sent, ['base64']);
+});
+
+test("the crawler's copy for the image check is a small JPEG", async () => {
+  const { inlineCheckImage } = await import('../src/event-media.mjs');
+  const steps = [];
+  const sharpImpl = (bytes) => {
+    const chain = {
+      rotate: () => (steps.push('rotate'), chain),
+      resize: (options) => (steps.push(['resize', options]), chain),
+      jpeg: (options) => (steps.push(['jpeg', options]), chain),
+      toBuffer: async () => Buffer.from(`jpeg:${bytes.toString()}`),
+    };
+    return chain;
+  };
+  const copy = await inlineCheckImage('https://img.test/a.png', 'bot', {}, null, {
+    downloadFn: async () => ({ bytes: Buffer.from('png'), contentType: 'image/png' }),
+    sharpImpl,
+  });
+  assert.deepEqual(copy, {
+    media_type: 'image/jpeg',
+    data: Buffer.from('jpeg:png').toString('base64'),
+  });
+  assert.deepEqual(steps[1], [
+    'resize',
+    { width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true },
+  ]);
+  assert.equal(
+    await inlineCheckImage('https://img.test/a.png', 'bot', {}, null, {
+      downloadFn: async () => null,
+      sharpImpl,
+    }),
+    null,
+  );
 });
 
 test('landing check sends a small CDN transform of the image', () => {
@@ -105,6 +319,7 @@ test('landing check sends a small CDN transform of the image', () => {
   assert.equal(url.origin + url.pathname, 'https://example.test/.netlify/images');
   assert.equal(url.searchParams.get('url'), 'https://img.test/a.jpg');
   assert.equal(url.searchParams.get('w'), '1024');
+  assert.equal(url.searchParams.get('fm'), 'jpg');
 });
 
 test('rating examples: latest three +2 and -2, cached before the image to judge', async () => {

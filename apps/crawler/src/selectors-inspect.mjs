@@ -1,7 +1,8 @@
 // Collects pages for selector review: per source, a few listing and detail
-// pages plus how the current config extracts them. Pages come from Supabase
-// raw_pages when crawler credentials are available (--from=raw), otherwise
+// pages plus how the current config extracts them. Pages come from the
+// crawler's local page snapshots where it runs (--from=raw, the VPS), otherwise
 // they are fetched politely through the crawler's own fetch path (--from=live).
+// Without --from, a source that has no snapshots here is fetched live.
 //
 //   pnpm selectors:inspect -- --city=kyoto [--source=a,b] [--unhealthy] [--from=raw|live]
 //
@@ -23,6 +24,7 @@ import {
   getCrawl4AiRenderMode,
   getSourceRenderMode,
 } from './run-once.mjs';
+import { rawSnapshotDir, readRawSnapshots } from './raw-snapshots.mjs';
 import {
   condenseHtml,
   crawlConfigFor,
@@ -81,26 +83,20 @@ async function unhealthySlugs(env, city) {
     .filter(Boolean);
 }
 
+// Pages the crawler saved on this machine's disk (raw-snapshots.mjs); empty anywhere else.
 async function savedPages(env, sourceId, detailLimit) {
   const pages = [];
   for (const [kind, limit] of [
     ['listing', 3],
     ['detail', detailLimit],
   ]) {
-    const rows = await restGet(
-      env,
-      `raw_pages?select=url,raw_html,metadata,fetched_at&source_id=eq.${sourceId}&page_kind=eq.${kind}&raw_html=not.is.null&order=fetched_at.desc&limit=${limit * 4}`,
-    );
-    const seen = new Set();
-    for (const row of rows) {
-      if (seen.has(row.url) || seen.size >= limit) continue;
-      seen.add(row.url);
+    for (const snapshot of await readRawSnapshots(env, sourceId, { pageKind: kind, limit })) {
       pages.push({
         kind,
-        url: row.url,
-        html: row.raw_html,
-        fetched_via: row.metadata?.fetched_via ?? null,
-        fetched_at: row.fetched_at,
+        url: snapshot.url,
+        html: snapshot.html,
+        fetched_via: snapshot.metadata?.fetched_via ?? null,
+        fetched_at: snapshot.fetched_at,
       });
     }
   }
@@ -183,7 +179,8 @@ async function main() {
   if (!city) throw new Error(`Unsupported source city "${getArg('city')}"`);
 
   const hasDatabase = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
-  const from = getArg('from', hasDatabase ? 'raw' : 'live');
+  const requestedFrom = getArg('from');
+  const from = requestedFrom ?? (hasDatabase ? 'raw' : 'live');
   if (from === 'raw' && !hasDatabase) {
     throw new Error('--from=raw needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
   }
@@ -209,15 +206,25 @@ async function main() {
     for (const source of sources) {
       const sourceDir = resolve(outDir, source.slug);
       try {
-        const pages =
+        let pages =
           from === 'raw'
             ? await savedPages(env, ids.get(source.slug), detailLimit)
             : await livePages(env, source, detailLimit, userAgent);
+        let pagesFrom = from;
+        if (from === 'raw' && !pages.length) {
+          if (requestedFrom) {
+            throw new Error(
+              `no page snapshots in ${rawSnapshotDir(env)} (the crawler writes them where it runs); use --from=live`,
+            );
+          }
+          pages = await livePages(env, source, detailLimit, userAgent);
+          pagesFrom = 'live';
+        }
         await writeSourceDump(sourceDir, pages);
         const baseline = evaluateSource(source, pages);
         await writeJson(resolve(sourceDir, 'baseline.json'), baseline);
         index.sources[source.slug] = {
-          from,
+          from: pagesFrom,
           inspected_at: new Date().toISOString(),
           listing_pages: baseline.listing.pages,
           detail_pages: baseline.details.length,

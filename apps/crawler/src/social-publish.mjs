@@ -48,7 +48,7 @@ export const loadSocialFont = () =>
     (fontkit.create ?? fontkit.default.create)(bytes),
   ));
 
-// The post as a 1080 x 1350 JPEG: the photo keeps its ratio and is never cropped (its box has the
+// The post as a 1080 x 1440 JPEG: the photo keeps its ratio and is never cropped (its box has the
 // same ratio, so 'fill' only absorbs pixel rounding); the meta and title show as far as
 // they fit (layoutSocialPost). Throws when the image can't make a post (too wide / too tall).
 export async function renderSocialImage({ post, imageBytes, font, sharpImpl }) {
@@ -125,7 +125,7 @@ const supabase = (env, fetchImpl) => {
   };
 };
 
-// Long-lived Instagram tokens last 60 days; refreshing (allowed once a token is 24h old) gives a
+// Long-lived Instagram-login tokens last 60 days; refreshing (allowed once a token is 24h old) gives a
 // new 60 days. The current token lives in INSTAGRAM_TOKEN_FILE so refreshes survive restarts.
 export async function currentInstagramToken(env, fetchImpl = fetch, now = Date.now()) {
   const file = resolve(repoRoot, env.INSTAGRAM_TOKEN_FILE || 'apps/crawler/.instagram-token.json');
@@ -140,6 +140,8 @@ export async function currentInstagramToken(env, fetchImpl = fetch, now = Date.n
   const refreshedAt = Date.parse(stored?.refreshed_at ?? '') || 0;
   if (now - refreshedAt < TOKEN_REFRESH_AFTER_MS) return token;
   const host = env.INSTAGRAM_GRAPH_HOST || 'https://graph.instagram.com';
+  // System-user tokens (Unified login, graph.facebook.com) never expire and can't be refreshed.
+  if (new URL(host).hostname !== 'graph.instagram.com') return token;
   const url = new URL('/refresh_access_token', host);
   url.search = new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token });
   try {

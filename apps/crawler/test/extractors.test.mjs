@@ -5067,6 +5067,78 @@ test('SAMAC extraction keeps exhibition-table title and only the first image', a
   assert.deepEqual(event.image_urls, ['https://www.samac.jp/images/exhibition/detail-1.jpg']);
 });
 
+test('SAMAC skips the future/past listing tabs as detail pages', async () => {
+  const source = (await loadSourcesConfig({ city: 'kyoto' })).find(
+    (candidate) => candidate.slug === 'samac',
+  );
+  const listingUrl = 'https://www.samac.jp/en/exhibition/index.php?m=future';
+
+  assert.deepEqual(
+    discoverDetailUrls(source, [
+      {
+        url: listingUrl,
+        html: `
+          <a href="index.php">Current Exhibition</a>
+          <a href="index.php?m=standing">Permanent Exhibition</a>
+          <a href="index.php?m=future">Upcoming Exhibitions</a>
+          <a href="index.php?m=past">Past Exhibitions</a>
+          <a href="detail.php?id=76">ARTIST's FAIR KYOTO 2027</a>
+          <a href="detail.php?id=74">Takehisa Yumeji</a>
+        `,
+      },
+    ]).sort(),
+    [
+      'https://www.samac.jp/en/exhibition/detail.php?id=74',
+      'https://www.samac.jp/en/exhibition/detail.php?id=76',
+      'https://www.samac.jp/en/exhibition/index.php',
+      'https://www.samac.jp/en/exhibition/index.php?m=standing',
+    ],
+  );
+});
+
+test('SAMAC permanent exhibition uses its heading when the info table has no Title row', async () => {
+  const source = (await loadSourcesConfig({ city: 'kyoto' })).find(
+    (candidate) => candidate.slug === 'samac',
+  );
+  const event = eventExtractors.samac(
+    `
+      <title>Special Exhibition | Saga Arashiyama Museum of Arts and Culture</title>
+      <h2 class="gara">Permanent Exhibition</h2>
+      <h3>Permanent Exhibition</h3>
+      <h4>Hyakunin Isshu History</h4>
+      <table class="exhibition_info"><tr><th>Dates</th><td>throughout the year</td></tr></table>
+    `,
+    source,
+    'https://www.samac.jp/en/exhibition/detail.php?id=55',
+  );
+
+  assert.equal(event.title, 'Hyakunin Isshu History');
+});
+
+test("Kyotophonie uses each program's og:image, not the shared artist portrait", async () => {
+  const source = (await loadSourcesConfig({ city: 'kyoto' })).find(
+    (candidate) => candidate.slug === 'kyotophonie',
+  );
+  const event = eventExtractors.kyotophonie(
+    `
+      <title>PRESENT BREATH | KYOTOPHONIE</title>
+      <meta property="og:image" content="https://kyotophonie.jp/kp2023/wp-content/uploads/2026/12/Copie-de-Copie-de-mh-70.jpg">
+      <h1>PRESENT BREATH</h1>
+      <p>Sun Apr 18 2027. Collaborative Live Art Installation at Kokusaikaikan.</p>
+      <img src="/kp2023/wp-content/uploads/2026/12/Copie-de-Copie-de-mh-70-800x533.jpg">
+      <div class="programDetailArtistBox1_imgBox"><img src="/kp2023/wp-content/uploads/2026/12/65477ff98eb9fc130b6d2a3664d82b2f-800x800.jpg"></div>
+    `,
+    source,
+    'https://kyotophonie.jp/en/program/2027spring/present-breath/',
+  );
+
+  assert.equal(
+    event.primary_image_url,
+    'https://kyotophonie.jp/kp2023/wp-content/uploads/2026/12/Copie-de-Copie-de-mh-70.jpg',
+  );
+  assert.deepEqual(event.image_urls, [event.primary_image_url]);
+});
+
 test('source config keeps MTK exhibition links in listing order', async () => {
   const payload = JSON.parse(
     await readFile(
@@ -5523,16 +5595,34 @@ test('raw page snapshots use a UTF-8 byte ceiling without truncation', async () 
     oversizedFetched.url,
   );
 
-  await upsertRawPage({}, 'source', 'crawl', 'detail', { ...fetched, html: exactHtml }, request);
-  await upsertRawPage({}, 'source', 'crawl', 'detail', oversizedFetched, request);
+  const snapshots = [];
+  const writeSnapshot = async (_env, snapshot) => snapshots.push(snapshot);
+  await upsertRawPage(
+    {},
+    'source',
+    'crawl',
+    'detail',
+    { ...fetched, html: exactHtml },
+    request,
+    writeSnapshot,
+  );
+  await upsertRawPage({}, 'source', 'crawl', 'detail', oversizedFetched, request, writeSnapshot);
 
+  // the HTML goes to a local snapshot file, never to the database row
   const exact = requests[0].body[0];
   const oversized = requests[1].body[0];
   assert.equal(Buffer.byteLength(exactHtml, 'utf8'), 1_000_000);
-  assert.equal(exact.raw_html, exactHtml);
-  assert.equal(exact.extracted_text.length, 5000);
-  assert.match(exact.extracted_text, /^Event é+$/);
+  assert.equal(exact.raw_html, null);
+  assert.equal(exact.extracted_text, null);
   assert.equal(exact.metadata.raw_html_omitted, undefined);
+  assert.equal(exact.metadata.raw_html_bytes, 1_000_000);
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0].html, exactHtml);
+  assert.equal(snapshots[0].raw_page_id, 'raw-1');
+  assert.equal(snapshots[0].source_id, 'source');
+  assert.equal(snapshots[0].page_kind, 'detail');
+  assert.equal(snapshots[0].url, fetched.url);
+  assert.equal(snapshots[0].content_hash, exact.content_hash);
   assert.equal(oversized.raw_html, null);
   assert.equal(oversized.extracted_text, null);
   assert.equal(oversized.metadata.raw_html_omitted, true);

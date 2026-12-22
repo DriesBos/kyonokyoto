@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
+import { pruneRawSnapshots } from '../apps/crawler/src/raw-snapshots.mjs';
 import { normalizeCity } from '../data/sources/source-config.mjs';
 import {
   cycleStatus,
@@ -152,6 +153,11 @@ try {
     currentStep = 'maintain_crawler_storage';
     const storage = await maintainCrawlerStorage(env);
     console.log(`Crawler storage: ${JSON.stringify(storage)}`);
+    try {
+      console.log(`Page snapshots: ${JSON.stringify(await pruneRawSnapshots(env))}`);
+    } catch (error) {
+      console.warn(`Page snapshot pruning failed: ${error.message}`);
+    }
     if (storage.warning) {
       currentStep = 'report_storage_warning';
       console.warn('Database storage exceeds 400 MB; maintenance needs attention.');

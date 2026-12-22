@@ -37,3 +37,20 @@ test('a failed recheck keeps the old tags', () => {
   assert.equal(merged[0].image_subject, 'artwork');
   assert.equal(merged[1].image_score, 3);
 });
+
+test('recheck starts images with failed checks over', () => {
+  const capped = {
+    id: 2,
+    image_urls: ['a', 'b'],
+    image_metadata: [{ url: 'a', width: 100, height: 100, image_check_attempts: 3 }, tagged('b')],
+  };
+  assert.deepEqual(withoutTags(capped).image_metadata[0], { url: 'a', width: 100, height: 100 });
+  // still failing: the new count stays; old tags win over a count when there were tags
+  const merged = keepOldTagsOnFailure(capped.image_metadata, [
+    { url: 'a', width: 100, height: 100, image_check_attempts: 1 },
+    { url: 'b', width: 100, height: 100, image_check_attempts: 1 },
+  ]);
+  assert.equal(merged[0].image_check_attempts, 1);
+  assert.equal(merged[1].image_score, 8);
+  assert.equal(merged[1].image_check_attempts, undefined);
+});
