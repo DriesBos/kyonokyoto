@@ -11,6 +11,12 @@ test('Box cluster labels capitalise the copy and keep arrows', () => {
   assert.ok(labels.includes('↓ Opening soon'));
 });
 
+test('Also visit box cluster leaves out Opening soon', () => {
+  const labels = boxClusterLabels('also visit', 'permanent', null);
+  assert.ok(labels.includes('Also visit ↓'));
+  assert.ok(!labels.some((label) => /opening soon/i.test(label)));
+});
+
 test('Box cluster layout is deterministic per seed and scatters boxes over distinct cells', () => {
   const labels = boxClusterLabels('upcoming', 'get ready!', 'opening soon');
   const first = boxClusterLayout(labels, 'kyoto-upcoming');

@@ -166,6 +166,8 @@ type SourceConfig = {
   primary_image_url?: string | null;
   venue_locations?: {
     name?: string;
+    // Optional per-locale display names (map labels); name is used when absent.
+    names?: Partial<Record<AppLocale, string>>;
     match?: string[];
     address_text?: string;
     directions_query?: string;
@@ -205,6 +207,8 @@ export type CityEvent = {
   date: string;
   institution: string;
   venue: string | null;
+  // Name on the venue's map marker label (localized; see sourceTruth).
+  mapLabel?: string;
   title: string;
   description: string | null;
   imageUrl: string | null;
@@ -345,10 +349,16 @@ const venueDescriptions = venueDescriptionsPayload as Record<
   string,
   Partial<Record<AppLocale, string>>
 >;
+// Lookup ignores width and spacing differences (full-width spaces, "大徳寺 総見院" vs "大徳寺総見院").
+const venueNameKey = (name: string) => name.normalize('NFKC').replace(/\s+/g, '');
+const templeVenueNamesByKey = new Map(
+  Object.entries(templeVenueNames).map(([ja, en]) => [venueNameKey(ja), en]),
+);
 function localizedVenueName(name: string, locale: AppLocale): string;
 function localizedVenueName(name: string | null | undefined, locale: AppLocale): string | null;
 function localizedVenueName(name: string | null | undefined, locale: AppLocale) {
-  return name && locale === 'en' ? (templeVenueNames[name.trim()] ?? name) : (name ?? null);
+  if (!name || locale !== 'en') return name ?? null;
+  return templeVenueNames[name.trim()] ?? templeVenueNamesByKey.get(venueNameKey(name)) ?? name;
 }
 // Older crawls stored temple/shrine venue tags; both now display as historic site.
 const legacyCategoryAliases: Record<string, string> = {
@@ -381,6 +391,47 @@ const coordinatePair = (lat: unknown, lng: unknown) => {
     (parsedLat !== 0 || parsedLng !== 0)
     ? { lat: parsedLat, lng: parsedLng }
     : null;
+};
+
+// Festival programmes take place at venues of their own, often one of our sources: label the pin
+// with that source's name (in the page's language) instead of the scraped, often Japanese, one.
+// Matches a source name inside the event's venue text first, then a pin within ~40 m.
+const NEAR_DEGREES = 0.0004;
+const knownVenueName = (
+  event: Pick<EventRow, 'venue_name' | 'institution_name' | 'address_text' | 'lat' | 'lng'>,
+  sources: SourceConfig[],
+  locale: AppLocale,
+) => {
+  const venueSources = sources.filter(
+    (source) => source.source_kind !== 'aggregator' && !source.festival,
+  );
+  const eventText = [event.venue_name, event.institution_name, event.address_text]
+    .map(normalizedText)
+    .filter(Boolean)
+    .join(' ');
+  const byName = eventText
+    ? venueSources.find((source) =>
+        [source.name, ...Object.values(source.names ?? {})]
+          .map(normalizedText)
+          .some((name) => name.length >= 3 && eventText.includes(name)),
+      )
+    : undefined;
+  const pin = coordinatePair(event.lat, event.lng);
+  const byPin =
+    byName ??
+    (pin
+      ? venueSources.find((source) => {
+          const place = coordinatePair(source.lat, source.lng);
+          return (
+            place &&
+            Math.abs(place.lat - pin.lat) < NEAR_DEGREES &&
+            Math.abs(place.lng - pin.lng) < NEAR_DEGREES
+          );
+        })
+      : undefined);
+  return byPin
+    ? localized(byPin.names, locale, byPin.name)
+    : localizedVenueName(event.venue_name, locale);
 };
 
 const showBeta = () =>
@@ -430,6 +481,9 @@ const sourceTruth = (
       source,
       institution: localizedVenueName(event.institution_name, locale),
       venue: localizedVenueName(event.venue_name, locale),
+      mapLabel:
+        localizedVenueName(event.venue_name, locale) ??
+        localizedVenueName(event.institution_name, locale),
       addressText: event.address_text,
       directionsQuery: event.directions_query ?? event.address_text,
       categories: eventCategories.length
@@ -480,6 +534,16 @@ const sourceTruth = (
     source,
     institution: source ? localized(source.names, locale, source.name) : event.institution_name,
     venue: venue?.name ?? event.venue_name,
+    // The marker sits on the source's (or its configured venue's) location, so it is named after
+    // that place in the page's language, never the scraped venue_name (often Japanese on EN).
+    mapLabel:
+      event.event_kind === 'festival_program'
+        ? knownVenueName(event, sources, locale)
+        : venue
+          ? localized(venue.names, locale, venue.name ?? '') || null
+          : source
+            ? localized(source.names, locale, source.name)
+            : null,
     addressText,
     directionsQuery:
       (event.event_kind === 'festival_program'
@@ -713,6 +777,15 @@ export async function fetchCityEvents({
         date,
         institution: truth.institution,
         venue,
+        // Festival programmes pin each event at its own venue; everything else at the source's.
+        mapLabel:
+          (event.event_kind === 'festival_program'
+            ? truth.mapLabel !== event.venue_name
+              ? truth.mapLabel
+              : venue
+            : truth.mapLabel) ??
+          venue ??
+          truth.institution,
         title,
         description,
         imageUrl: images[0]?.url ?? null,
@@ -1129,7 +1202,7 @@ export function mapSourcesForEvents(events: CityEvent[]): MapSource[] {
     locations.set(id, {
       id,
       sourceSlug: current?.sourceSlug ?? event.sourceSlug ?? event.id,
-      name: current?.name ?? event.venue ?? event.institution,
+      name: current?.name ?? event.mapLabel ?? event.venue ?? event.institution,
       lat: event.lat,
       lng: event.lng,
     });

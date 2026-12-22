@@ -130,12 +130,7 @@ export default async function VenuePage({
               <p>{locale === 'ja' ? 'イベントはありません' : 'NO EVENTS FOUND'}</p>
             </section>
           )}
-          <SiteFooter
-            compact
-            className={styles.blocksFooter}
-            cityLabel={city.label}
-            locale={locale}
-          />
+          <SiteFooter className={styles.blocksFooter} cityLabel={city.label} locale={locale} />
         </main>
       </MapExperience>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />

@@ -78,7 +78,9 @@ export default async function CityEventsPage({
           heroOptions={landingHeroes}
           cityLabel={city.label}
           locale={locale}
-          todayCount={events.filter((event) => event.group === 'ongoing').length}
+          eventCount={
+            events.filter((event) => event.group === 'ongoing' || event.group === 'upcoming').length
+          }
         />
       )}
       {/* keyed by city: switching cities starts fresh, so filters, venue picks and the map reset
@@ -105,12 +107,7 @@ export default async function CityEventsPage({
           <h1 className={styles.visuallyHidden}>{copy.pageHeading(city.label)}</h1>
           <BlockControls />
           <EventsGrid events={events} locale={locale} cityLabel={city.label} city={city.slug} />
-          <SiteFooter
-            compact
-            className={styles.blocksFooter}
-            cityLabel={city.label}
-            locale={locale}
-          />
+          <SiteFooter className={styles.blocksFooter} cityLabel={city.label} locale={locale} />
         </main>
       </MapExperience>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />

@@ -300,9 +300,9 @@ export default function GoogleMapCanvas({
         };
 
         // The venue picked on the map: its marker shows the venue name and its visible cards get the
-        // inverted front (data-map-target), until the next click/tap anywhere or Escape.
+        // pulsing front (data-map-target), until the next click/tap anywhere or Escape.
         // A venue picked from the list (its card opened) shows only the label: the card itself is
-        // already open, so it is not inverted, and clicks inside that card keep the label.
+        // already open, so it does not pulse, and clicks inside that card keep the label.
         let selectedId: string | null = null;
         let selectedCardId: string | null = null;
         const markTargetCards = () => {

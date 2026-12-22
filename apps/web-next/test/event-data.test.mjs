@@ -219,7 +219,12 @@ test('YouTube embed uses the privacy-enhanced host and CSP allows only it as a f
     /^https:\/\/www\.youtube-nocookie\.com\/embed\/abc123\?/,
   );
   const config = await readFile(new URL('../next.config.mjs', import.meta.url), 'utf8');
-  assert.match(config, /'frame-src https:\/\/www\.youtube-nocookie\.com'/);
+  // the only video frame host; Stripe's frames (donation modal, 2026-12-22) are the only others
+  const frames = config.match(/'frame-src ([^']*)'/)?.[1].split(' ') ?? [];
+  assert.deepEqual(
+    frames.filter((host) => !/stripe\.com$/.test(host)),
+    ['https://www.youtube-nocookie.com'],
+  );
 });
 
 test('lead image owns media ratio and becomes the scrollable track only while open', async () => {
@@ -315,4 +320,35 @@ test('cards send each description once and build image URLs in the browser', asy
   assert.match(grid, /images=\{event\.images\}/);
   assert.doesNotMatch(grid, /eventMediaDeliverySrcSet/);
   assert.match(detail, /eventMediaDeliveryUrl\(image\.url, useImageCdn\)/);
+});
+
+test('map marker labels use the localized venue name, not the scraped venue_name', async () => {
+  const source = await readFile(new URL('cityEvents.ts', lib), 'utf8');
+  const mapSources = source.slice(source.indexOf('export function mapSourcesForEvents'));
+  assert.match(mapSources, /name: current\?\.name \?\? event\.mapLabel/);
+  // Non-aggregator markers sit on the source's location: named after the source (or configured
+  // venue), e.g. "Art Gallery Kitano" rather than アートギャラリー北野 on EN.
+  assert.match(source, /localized\(venue\.names, locale, venue\.name \?\? ''\)/);
+  assert.match(source, /\? localized\(source\.names, locale, source\.name\)\s*: null,/);
+  assert.match(source, /mapLabel:\s*localizedVenueName\(event\.venue_name, locale\)/);
+});
+
+test('curated temple names cover Sanjusangen-do and ignore spacing differences', async () => {
+  const names = JSON.parse(
+    await readFile(new URL('../../../data/temple-venue-names.json', import.meta.url), 'utf8'),
+  );
+  assert.equal(names['三十三間堂'], 'Sanjusangen-do Temple');
+  const source = await readFile(new URL('cityEvents.ts', lib), 'utf8');
+  assert.match(source, /normalize\('NFKC'\)\.replace\(\/\\s\+\/g, ''\)/);
+});
+
+test('festival programme pins are named after a matching venue source', async () => {
+  const source = await readFile(new URL('cityEvents.ts', lib), 'utf8');
+  const helper = source.slice(
+    source.indexOf('const knownVenueName'),
+    source.indexOf('const showBeta'),
+  );
+  assert.match(helper, /source\.source_kind !== 'aggregator' && !source\.festival/);
+  assert.match(helper, /localized\(byPin\.names, locale, byPin\.name\)/);
+  assert.match(source, /\? knownVenueName\(event, sources, locale\)/);
 });

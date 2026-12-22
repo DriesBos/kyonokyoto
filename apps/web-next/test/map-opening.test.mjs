@@ -104,3 +104,19 @@ test('header is split: motion hooks, wordmark, URL hash and the dev-only venue p
   assert.doesNotMatch(header, /from 'gsap'/);
   assert.match(header, /applyCardFilters\(\{/);
 });
+
+test('map slides with a transform at its final size, the list resizes in one step', async () => {
+  const layout = await read('../src/app/MapExperience.module.sass');
+  const experience = await read('../src/app/MapExperience.tsx');
+  // no per-frame layout: nothing transitions a size any more
+  assert.doesNotMatch(layout, /transition:[^\n]*(flex-basis|max-width|max-height)/);
+  assert.match(layout, /\.map\n[\s\S]*?transform: translateX\(100%\)\n  transition: transform /);
+  assert.match(
+    layout,
+    /\.content\[data-map-open\] \.events\n    flex: 0 0 var\(--events-panel-size/,
+  );
+  assert.match(experience, /event\.propertyName !== 'transform'/);
+  assert.match(experience, /data-map-open=\{mapLayout \|\| undefined\}/);
+  // the drag handle icon is an inline svg (the CSS mask drew hairlines)
+  assert.doesNotMatch(layout, /mask: url/);
+});

@@ -1,4 +1,4 @@
-// Header icons, Figma header 621:3718 "controls": plus 10px, minus 11px, square 10px, 12px apart.
+// Header icons, Figma header 621:3718 "controls": plus 10px, minus 11px, square 10px, 12px apart. Dries 2026-12-21: all three 12px.
 // SiteHeader's .icons places the group; these are shared with ColorSchemeToggle.
 .controls
   display: inline-flex
@@ -36,24 +36,24 @@
 .icon
   position: relative
   display: block
-  width: 11px
+  width: 12px
   height: var(--stroke-width)
   background: currentColor
 
 .plus
-  width: 10px
+  width: 12px
 
   &::after
     content: ''
     position: absolute
-    left: calc((10px - var(--stroke-width)) / 2)
-    top: calc((var(--stroke-width) - 10px) / 2)
+    left: calc((12px - var(--stroke-width)) / 2)
+    top: calc((var(--stroke-width) - 12px) / 2)
     width: var(--stroke-width)
-    height: 10px
+    height: 12px
     background: currentColor
 
-// Colour scheme toggle: a 10px square centred on the line, like the plus.
+// Colour scheme toggle: a 12px square centred on the line, like the plus.
 .square
-  width: 10px
-  height: 10px
-  margin-top: calc((var(--stroke-width) - 10px) / 2)
+  width: 12px
+  height: 12px
+  margin-top: calc((var(--stroke-width) - 12px) / 2)

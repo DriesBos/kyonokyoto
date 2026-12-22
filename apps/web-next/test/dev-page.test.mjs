@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const app = new URL('../src/app/', import.meta.url);
 
-test('dev tools only exist outside production, and the header has no dev button', async () => {
+test('dev tools only exist outside production, and the header dev button is gated to local + preview', async () => {
   const [flag, landing, header, seo] = await Promise.all([
     readFile(new URL('../src/lib/devPage.ts', import.meta.url), 'utf8'),
     readFile(new URL('dev/landing/page.tsx', app), 'utf8'),
@@ -15,7 +15,13 @@ test('dev tools only exist outside production, and the header has no dev button'
   assert.match(flag, /DEV_PAGE_ENABLED = process\.env\.NODE_ENV !== 'production'/);
   assert.match(landing, /if \(!DEV_PAGE_ENABLED\) notFound\(\)/);
   assert.doesNotMatch(seo, /\/dev/);
-  assert.doesNotMatch(header, /DEV_PAGE|label="dev"/);
+  assert.doesNotMatch(header, /DEV_PAGE/);
+  // Dries 2026-12-21: images / venues / socials / cities sit behind a "dev" button, local + preview only
+  assert.match(
+    header,
+    /showDevControls = showVenueControls \|\| SOCIALS_ENABLED \|\| CITY_SWITCHER_ENABLED/,
+  );
+  assert.match(header, /\{showDevControls && \(\s*<GeneralButton[^>]*label="dev"/);
 });
 
 test('city theme colours match the sass palette', async () => {

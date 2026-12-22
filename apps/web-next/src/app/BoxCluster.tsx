@@ -1,24 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { type ClusterBox, boxClusterHold, boxClusterLayout } from '@/lib/boxCluster';
 import { BoxEdge, BoxSides, boxLift } from './blocks/BoxFrame';
 import styles from './BoxCluster.module.sass';
 
-export default function BoxCluster({
-  labels,
-  seed,
-  ariaLabel,
-}: {
-  labels: string[];
-  seed: string;
-  ariaLabel: string;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const boxes = boxClusterLayout(labels, seed);
-
-  // toggle each box between resting and raised on its own random clock;
-  // the depth change itself is the same CSS transition the event cards use
+// toggle each box between resting and raised on its own random clock;
+// the depth change itself is the same CSS transition the event cards use
+export function useBoxBob(rootRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const root = rootRef.current;
     if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -35,7 +24,22 @@ export default function BoxCluster({
       schedule(box, Math.random() * boxClusterHold());
     });
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
+  }, [rootRef]);
+}
+
+export default function BoxCluster({
+  labels,
+  seed,
+  ariaLabel,
+}: {
+  labels: string[];
+  seed: string;
+  ariaLabel: string;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boxes = boxClusterLayout(labels, seed);
+
+  useBoxBob(rootRef);
 
   return (
     <div ref={rootRef} className={styles.root} role="separator" aria-label={ariaLabel}>
@@ -64,7 +68,7 @@ export default function BoxCluster({
 }
 
 // per-layout cell + in-cell position, picked up by the media queries in the sass module
-function slotStyle(box: ClusterBox) {
+export function slotStyle(box: ClusterBox) {
   const style: Record<string, number> = {};
   for (const [grid, slot] of Object.entries(box.slots)) {
     if (!slot) continue;

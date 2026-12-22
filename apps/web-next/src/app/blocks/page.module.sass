@@ -25,7 +25,6 @@
 
 .blocksFooter
   margin-top: auto
-  padding-top: 10vmin
 
 .grid
   display: grid
@@ -552,21 +551,22 @@
   padding-right: 2rem
 
 // Venue picked on the map (GoogleMapCanvas sets data-map-target on its cards until the next
-// click/tap or Escape): the front inverts, city colour as background and the page background as
-// type, so the scrolled-to cards (every visible event at that venue) stand out among the others. Links, dots and the star follow
-// through currentColor; the pill flips in LastWeekBadge.module.sass.
+// click/tap or Escape): the front pulses a light tint of the city colour twice, then settles back
+// on the default front, so the scrolled-to cards (every visible event at that venue) catch the eye
+// without inverting (Dries 2026-12-21: full inversion was too heavy). Type, pill and star keep
+// their normal colours. The attribute is cleared on pointerdown before a new venue sets it, so
+// each pick restarts the pulse.
 .block[data-map-target] .front
-  background: var(--color-text)
-  color: var(--color-background)
+  // short delay so the first pulse lands once the smooth scroll has brought the card into view
+  animation: map-target-pulse 750ms ease-in-out 300ms 2
 
-.block[data-map-target] .star
-  color: var(--color-background)
+@keyframes map-target-pulse
+  50%
+    background: color-mix(in srgb, var(--color-background), var(--color-text) 33%)
 
-// ...and its side faces shade much deeper (same top-left light: bottom darker than side), so the
-// whole box reads as picked, still lighter than the solid front so the depth stays visible.
-.block[data-map-target]
-  --block-shade-x: 45%
-  --block-shade-y: 65%
+@media (prefers-reduced-motion: reduce)
+  .block[data-map-target] .front
+    animation: none
 
 // Beta sources only render in dev; dim them so they read as unreleased.
 .block[data-beta]

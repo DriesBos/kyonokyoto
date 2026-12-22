@@ -18,13 +18,14 @@ export const contentSecurityPolicy = ({ dev = false } = {}) =>
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://www.googletagmanager.com https://www.youtube.com https://maps.googleapis.com`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} https://www.googletagmanager.com https://www.youtube.com https://maps.googleapis.com https://js.stripe.com https://*.js.stripe.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     // Google Maps loads its control font (Google Sans / Roboto) from Google Fonts
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://maps.googleapis.com https://maps.gstatic.com https://www.google.com https://www.youtube.com",
-    'frame-src https://www.youtube-nocookie.com',
+    "connect-src 'self' https://*.supabase.co https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://maps.googleapis.com https://maps.gstatic.com https://www.google.com https://www.youtube.com https://api.stripe.com",
+    // Stripe.js (donation modal): its script, API calls and the wallet button / 3DS frames
+    'frame-src https://www.youtube-nocookie.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com',
     "worker-src 'self' blob:",
     "manifest-src 'self'",
   ].join('; ');

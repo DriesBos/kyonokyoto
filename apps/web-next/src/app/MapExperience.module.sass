@@ -33,30 +33,40 @@
   min-width: 0
   min-height: 0
   overflow: visible
-  transition: flex-basis var(--layout-transition-duration) var(--layout-transition-ease), flex-grow var(--layout-transition-duration) var(--layout-transition-ease)
 
+// The map never animates its size (Dries 2026-12-21: the slide stuttered). Closed it is collapsed
+// and hidden but kept alive; mounted it has its final size at once and only its transform moves,
+// so neither the event grid nor Google Maps is laid out per frame.
 .map
   display: flex
-  flex: 0 1 0
+  flex: none
+  width: 0
   min-width: 0
-  max-width: 0
   min-height: 0
   overflow: hidden
+  visibility: hidden
   // city colour while the map loads, so the panel reads as a block arriving (GoogleMapCanvas fades in)
   background: var(--color-text)
-  opacity: 0
-  transition: flex-basis var(--layout-transition-duration) var(--layout-transition-ease), flex-grow var(--layout-transition-duration) var(--layout-transition-ease), max-width var(--layout-transition-duration) var(--layout-transition-ease), max-height var(--layout-transition-duration) var(--layout-transition-ease), opacity 160ms ease-out
+  transform: translateX(100%)
+  transition: transform var(--layout-transition-duration) var(--layout-transition-ease)
 
   > *
     flex: 1 1 auto
 
 .content[data-map-visible]
   .map
-    max-width: 100%
-    opacity: 1
+    transform: none
 
   .resizer
     opacity: 1
+
+@keyframes listSettleOpen
+  from
+    opacity: 0
+
+@keyframes listSettleClosed
+  from
+    opacity: 0
 
 @media (min-width: 769px)
   .content[data-map-mounted]
@@ -72,12 +82,39 @@
       &::-webkit-scrollbar
         display: none
 
-  .content[data-map-visible]
-    .events
-      flex: 0 0 var(--events-panel-size, var(--default-events-panel-size))
-
+    // out of the flow, over the right side of the list: the list can change width underneath
+    // (at once, on open and on close) while the map slides
     .map
-      flex: 1 1 0
+      position: absolute
+      z-index: 1
+      top: 0
+      right: 0
+      bottom: 0
+      left: calc(var(--events-panel-size, var(--default-events-panel-size)) + var(--stroke-width))
+      width: auto
+      visibility: visible
+
+    .resizer
+      position: absolute
+      z-index: 2
+      top: 0
+      bottom: 0
+      left: var(--events-panel-size, var(--default-events-panel-size))
+
+  .content[data-map-visible]
+    .map
+      transform: none
+
+  .content[data-map-open] .events
+    flex: 0 0 var(--events-panel-size, var(--default-events-panel-size))
+
+  // The list changes width in one step; a short fade covers the regrouped cards. Two keyframe
+  // names so the fade restarts on open and on close.
+  .content[data-map-toggled] .events :global([data-event-grid])
+    animation: listSettleClosed 200ms ease-out
+
+  .content[data-map-toggled][data-map-open] .events :global([data-event-grid])
+    animation-name: listSettleOpen
 
 // Dragging should follow the pointer, not ease towards it.
 .content[data-map-resizing]
@@ -97,7 +134,7 @@
   cursor: col-resize
   touch-action: none
   opacity: 0
-  transition: opacity 160ms ease-out
+  transition: opacity 160ms ease-out, transform var(--layout-transition-duration) var(--layout-transition-ease)
 
   &::before
     content: ''
@@ -126,16 +163,16 @@
   transform: translate(-50%, -50%) rotate(90deg)
   // the whole circle is a grab target (events bubble to .resizer)
 
-  &::before
-    content: ''
+  // Inline svg, not a CSS mask: the scaled mask left hairlines along two edges of its box
+  // (Dries 2026-12-21).
+  svg
     position: absolute
     inset: 0
     margin: auto
     width: 1.25rem
     height: 1.375rem
-    background: currentColor
-    -webkit-mask: url('/divider.svg') center / contain no-repeat
-    mask: url('/divider.svg') center / contain no-repeat
+    fill: currentColor
+    pointer-events: none
 
 // Phones (Dries 2026-11-04): no locked shell, no inner scroller, no viewport units. The event
 // list stays in the document so the page itself scrolls, which is what lets iOS Safari draw it
@@ -143,6 +180,11 @@
 // (under the status bar and Dynamic Island) above the list; the handle resizes it through
 // --map-panel-size.
 @media (max-width: 768px)
+  // the map's height is added above the list in one step; without scroll anchoring every browser
+  // moves the list by exactly that height, which the transforms below then play out
+  .shell
+    overflow-anchor: none
+
   .content
     flex-direction: column
 
@@ -151,14 +193,34 @@
     z-index: 50
     top: 0
     order: -2
-    flex: none
-    max-width: none
-    // full height from the start, only max-height animates, so the map never resizes mid-slide
+    width: 100%
     height: var(--map-panel-size, 30rem)
     max-height: 0
+    transform: translateY(-100%)
+
+  .content[data-map-mounted] .map
+    max-height: none
+    visibility: visible
 
   .content[data-map-visible] .map
-    max-height: var(--map-panel-size, 30rem)
+    transform: none
+
+  // Mounting pushes the list down by the map's height in one layout; this shifts it straight
+  // back, and both then slide down together on the compositor. Closing runs it in reverse and the
+  // unmount is invisible. The transition only exists while sliding, so the mount itself is instant.
+  .content[data-map-mounted]
+    .events,
+    .resizer
+      transform: translateY(calc(-1 * var(--map-panel-size, 30rem)))
+
+  .content[data-map-visible]
+    .events,
+    .resizer
+      transform: none
+
+  .content[data-map-visible] .events,
+  .content[data-map-closing] .events
+    transition: transform var(--layout-transition-duration) var(--layout-transition-ease)
 
   .resizer
     position: sticky
@@ -191,3 +253,6 @@
   .map,
   .resizer
     transition: none
+
+  .events :global([data-event-grid])
+    animation: none !important

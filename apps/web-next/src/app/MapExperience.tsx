@@ -103,7 +103,10 @@ export default function MapExperience({
   ...mapProps
 }: MapExperienceProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const eventsRef = useRef<HTMLElement>(null);
   const mapSectionRef = useRef<HTMLElement>(null);
+  // first card in view before a layout switch, put back in the same place after it
+  const anchorRef = useRef<{ card: Element; top: number } | null>(null);
   const { apiKey = '', mapId = '' } = mapProps;
   // Open the connections early (rendered into <head>, static markup, ISR-safe).
   if (apiKey && mapId) {
@@ -122,6 +125,12 @@ export default function MapExperience({
   // Once opened, the map canvas stays in the DOM (collapsed while closed), so reopening reuses the
   // same google.maps.Map: no new billed map load, no tile reload. mapMounted only drives layout.
   const [mapCreated, setMapCreated] = useState(initialOpen);
+  // set by the first toggle: the list only fades after a layout switch, never on page load
+  const [mapToggled, setMapToggled] = useState(false);
+  // The list takes its final width in one step (behind a short fade) and the map slides over it
+  // with a transform, so nothing is laid out per frame: narrow as soon as the map is mounted,
+  // wide again as soon as it starts to close.
+  const mapLayout = mapOpen && mapMounted;
   const [isMobile, setIsMobile] = useState(false);
   const [eventsPanelSize, setEventsPanelSize] = useState<number>();
   const [mapPanelSize, setMapPanelSize] = useState<number>();
@@ -140,6 +149,27 @@ export default function MapExperience({
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+
+  // Desktop only (phones keep the document scroll): opening moves scrolling from the page into the
+  // events panel and changes the column count, closing moves it back. Remember where the first
+  // visible card is, so the layout effect below can scroll it back to the same spot.
+  const captureAnchor = () => {
+    anchorRef.current = null;
+    const events = eventsRef.current;
+    if (!events || window.matchMedia('(max-width: 768px)').matches) return;
+    if (events.scrollTop <= 0 && window.scrollY <= 0) return;
+    const edge = Math.max(0, events.getBoundingClientRect().top);
+    for (const card of events.querySelectorAll('[data-event-card]')) {
+      const rect = card.getBoundingClientRect();
+      if (rect.height === 0 || rect.bottom <= edge) continue;
+      anchorRef.current = { card, top: rect.top };
+      return;
+    }
+  };
+  const unmountMap = () => {
+    captureAnchor();
+    setMapMounted(false);
+  };
 
   const warmedRef = useRef(false);
   const warmMap = () => {
@@ -165,16 +195,29 @@ export default function MapExperience({
     // the kept-alive canvas stops location tracking and drops its venue pick (GoogleMapCanvas)
     document.dispatchEvent(new CustomEvent(MAP_CLOSED_EVENT));
     if (prefersReducedMotion()) {
-      setMapMounted(false);
+      unmountMap();
       return;
     }
-    const timeout = window.setTimeout(() => setMapMounted(false), closeFallbackMs);
+    const timeout = window.setTimeout(unmountMap, closeFallbackMs);
     return () => window.clearTimeout(timeout);
   }, [mapOpen]);
 
-  // Runs after the mounted (closed, zero-size) panel is in the DOM but before paint. Reading its
-  // size forces the browser to lay out that start state, so flipping data-map-visible right after
-  // always animates. The earlier double requestAnimationFrame could land before React had
+  // After each layout switch (list width, page or panel scrolling), before paint: the card that
+  // was first in view goes back to where it was.
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    anchorRef.current = null;
+    if (anchor?.card.isConnected) {
+      const shift = anchor.card.getBoundingClientRect().top - anchor.top;
+      const scroller = mapMounted ? eventsRef.current : window;
+      if (shift) scroller?.scrollBy({ top: shift, behavior: 'instant' });
+    }
+    document.dispatchEvent(new CustomEvent('map-layout:updated'));
+  }, [mapMounted, mapLayout]);
+
+  // Runs after the mounted (off-screen, final-size) panel is in the DOM but before paint. Reading
+  // its size forces the browser to lay out that start state, so flipping data-map-visible right
+  // after always animates. The earlier double requestAnimationFrame could land before React had
   // committed the mount (first open: map chunk and first render), and the panel then jumped open.
   useLayoutEffect(() => {
     if (!mapOpen || !mapMounted || mapVisible) return;
@@ -186,10 +229,15 @@ export default function MapExperience({
     if (!mapOpen && (event.target as Element | null)?.closest?.('[data-map-toggle]')) warmMap();
   };
 
-  const context = useMemo(
-    () => ({ mapOpen, setMapOpen, toggleMap: () => setMapOpen((open) => !open) }),
-    [mapOpen],
-  );
+  const context = useMemo(() => {
+    const change = (open: boolean) => {
+      if (open === mapOpen) return;
+      captureAnchor();
+      setMapToggled(true);
+      setMapOpen(open);
+    };
+    return { mapOpen, setMapOpen: change, toggleMap: () => change(!mapOpen) };
+  }, [mapOpen]);
   const emitLayoutUpdate = () => document.dispatchEvent(new CustomEvent('map-layout:updated'));
   const setDesktopSize = (value: number) => {
     const width = rootRef.current?.clientWidth ?? 0;
@@ -205,9 +253,9 @@ export default function MapExperience({
   };
   const onMapTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return;
-    // Desktop sizes the map via max-width, mobile via max-height.
-    if (!['max-width', 'max-height'].includes(event.propertyName)) return;
-    if (!mapOpen) setMapMounted(false);
+    // The map slides with a transform (sideways on desktop, down on phones).
+    if (event.propertyName !== 'transform') return;
+    if (!mapOpen) unmountMap();
     emitLayoutUpdate();
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -278,10 +326,13 @@ export default function MapExperience({
           data-content-container
           data-map-mounted={mapMounted || undefined}
           data-map-visible={mapVisible || undefined}
+          data-map-open={mapLayout || undefined}
+          data-map-closing={(mapMounted && !mapOpen) || undefined}
+          data-map-toggled={mapToggled || undefined}
           ref={rootRef}
           style={panelStyle}
         >
-          <section className={styles.events} data-events-section>
+          <section className={styles.events} data-events-section ref={eventsRef}>
             {children}
           </section>
           {mapMounted && (
@@ -299,7 +350,12 @@ export default function MapExperience({
               onPointerCancel={onPointerEnd}
               onKeyDown={onSeparatorKeyDown}
             >
-              <span className={styles.handle} aria-hidden="true" />
+              <span className={styles.handle} aria-hidden="true">
+                <svg viewBox="0 0 20 22">
+                  <path d="M9.89949 19.7989L5.65685 15.5563L7.07107 14.1421L9.89949 16.9705L12.7279 14.1421L14.1421 15.5563L9.89949 19.7989Z" />
+                  <path d="M9.89949 4.82835L12.7279 7.65677L14.1421 6.24256L9.89949 1.99992L5.65685 6.24256L7.07107 7.65677L9.89949 4.82835Z" />
+                </svg>
+              </span>
             </div>
           )}
           {mapCreated && (

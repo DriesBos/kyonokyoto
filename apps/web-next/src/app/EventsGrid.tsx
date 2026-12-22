@@ -94,7 +94,7 @@ export default function EventsGrid({
                 labels={boxClusterLabels(
                   group === 'permanent' ? copy.alsoVisit : copy[group],
                   group === 'upcoming' ? copy.getReady : copy.permanent,
-                  copy.openingSoon,
+                  group === 'permanent' ? null : copy.openingSoon,
                 )}
                 seed={`${city}-${group}`}
                 ariaLabel={`${copy[group]} events`}

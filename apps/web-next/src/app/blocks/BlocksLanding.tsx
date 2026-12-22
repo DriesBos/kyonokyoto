@@ -101,15 +101,15 @@ export default function BlocksLanding({
   slideLimit = 3,
   cityLabel = 'Kyoto',
   locale = 'en',
-  todayCount = 0,
+  eventCount = 0,
 }: {
   candidates: BlocksLandingCandidate[];
   heroOptions?: BlocksLandingHeroOption[];
   slideLimit?: number;
   cityLabel?: string;
   locale?: AppLocale;
-  // events on today (the grid's ongoing group), shown in the bottom CTA
-  todayCount?: number;
+  // current and upcoming events (the grid's ongoing + upcoming groups), shown in the bottom CTA
+  eventCount?: number;
 }) {
   const copy = uiText[locale];
   const rootRef = useRef<HTMLElement>(null);
@@ -538,7 +538,7 @@ export default function BlocksLanding({
       />
       <button className={styles.landingCta} type="button" onClick={dismiss}>
         <span>
-          {todayCount > 0 ? copy.eventsToday(todayCount, cityLabel) : copy.viewAllEvents(cityLabel)}
+          {eventCount > 0 ? copy.eventCount(eventCount, cityLabel) : copy.viewAllEvents(cityLabel)}
         </span>
         <svg className={styles.landingCtaArrow} viewBox="0 0 16 20" aria-hidden="true">
           <path d="M8 1v17M1.5 11.5 8 18l6.5-6.5" />
