@@ -77,3 +77,6 @@ apps/crawler/.instagram-token.json
 apps/crawler/.social-preview/
 .claude-*.tgz
 apps/web-next/public/build-commit.txt
+
+# Supabase CLI local state (project ref, pooler URL, CLI version cache)
+supabase/.temp/
