@@ -1,0 +1,305 @@
+@use '@/styles/variables' as *
+
+// Donation + message modals (Dries 2026-12-22): blocky, the page background, a 2px line,
+// centred; on phones docked to the bottom. Message input = design B (rectangle + joined bar).
+.dialog
+  width: min(30rem, calc(100vw - 2rem))
+  max-width: none
+  max-height: calc(100svh - 2rem)
+  margin: auto
+  padding: 0
+  overflow: auto
+  border: var(--stroke-width) solid var(--stroke)
+  border-radius: 0
+  background: var(--color-background)
+  color: var(--color-text)
+  font-size: var(--type-step-0)
+  line-height: 1.4
+  overscroll-behavior: contain
+
+  &::backdrop
+    background: color-mix(in srgb, var(--color-background) 82%, transparent)
+
+  a
+    color: inherit
+    text-decoration: underline
+    text-underline-offset: 0.18em
+
+  @media (max-width: $mobile-breakpoint)
+    width: calc(100vw - 1rem)
+    max-height: calc(100svh - 1rem)
+    margin-bottom: max(0.5rem, env(safe-area-inset-bottom))
+
+  @media (prefers-reduced-motion: no-preference)
+    &[open]
+      animation: modal-in 0.2s ease-out
+
+    &[open]::backdrop
+      animation: veil-in 0.2s ease-out
+
+@keyframes modal-in
+  from
+    opacity: 0
+    transform: translateY(0.5rem)
+
+@keyframes veil-in
+  from
+    opacity: 0
+
+.panel
+  padding: 0.75rem
+
+.head
+  display: flex
+  justify-content: space-between
+  align-items: flex-start
+  gap: 1rem
+  margin-bottom: 1.25rem
+
+.title
+  margin: 0
+  font-size: var(--type-step-2)
+  font-weight: 400
+  line-height: 1
+
+// WCAG 2.5.8 target size around a 14px cross
+.close
+  display: grid
+  place-items: center
+  width: 24px
+  height: 24px
+  margin: -0.25rem -0.3rem 0 0
+  padding: 0
+  border: 0
+  background: none
+  color: inherit
+  cursor: pointer
+
+  svg
+    width: 14px
+    height: 14px
+    fill: none
+    stroke: currentColor
+    stroke-width: var(--stroke-width)
+    overflow: visible
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px
+
+.body
+  display: grid
+
+.lead
+  margin: 0 0 1.25rem
+
+.meta
+  margin: 0.9rem 0 0
+  font-size: var(--type-step--1)
+  line-height: 1.35
+
+.error
+  margin: 0.75rem 0 0
+  font-size: var(--type-step--1)
+
+// ---- message --------------------------------------------------------------------------------
+.rect
+  position: relative
+  min-height: 9.5rem
+  border: var(--stroke-width) solid var(--stroke)
+
+.textarea
+  display: block
+  width: 100%
+  height: 9.5rem
+  padding: 0.6rem 0.7rem 1.6rem
+  border: 0
+  border-radius: 0
+  background: transparent
+  color: inherit
+  font: inherit
+  resize: none
+
+  &::placeholder
+    color: inherit
+    opacity: 0.5
+
+  &:focus
+    outline: none
+
+.rect:focus-within
+  outline: var(--stroke-width) solid var(--stroke)
+  outline-offset: calc(var(--stroke-width) * -2)
+
+.count
+  position: absolute
+  right: 0.6rem
+  bottom: 0.45rem
+  font-size: var(--type-step--1)
+  opacity: 0.6
+  pointer-events: none
+
+.thanks
+  margin: 0
+  padding: 0.6rem 0.7rem
+
+.bar
+  display: flex
+  margin-top: calc(var(--stroke-width) * -1)
+
+.email
+  flex: 1
+  min-width: 0
+  padding: 0.6rem 0.7rem
+  border: var(--stroke-width) solid var(--stroke)
+  border-radius: 0
+  background: transparent
+  color: inherit
+  font: inherit
+  line-height: 1
+
+  &::placeholder
+    color: inherit
+    opacity: 0.5
+
+  &:focus
+    outline: none
+    box-shadow: inset 0 0 0 var(--stroke-width) var(--stroke)
+
+.submit
+  padding: 0.6rem 1rem
+  border: var(--stroke-width) solid var(--stroke)
+  border-left: 0
+  border-radius: 0
+  background: var(--stroke)
+  color: var(--color-background)
+  font: inherit
+  line-height: 1
+  cursor: pointer
+
+  &:disabled
+    cursor: default
+    opacity: 0.6
+
+  &:focus-visible
+    outline: 2px solid var(--stroke)
+    outline-offset: 2px
+
+// a bad email or a failed send blinks the box 3 times, like the newsletter underline
+@media (prefers-reduced-motion: no-preference)
+  .body[data-nudge='odd'] :is(.rect, .email)
+    animation: blink-a 0.18s steps(1) 3
+
+  .body[data-nudge='even'] :is(.rect, .email)
+    animation: blink-b 0.18s steps(1) 3
+
+@keyframes blink-a
+  50%
+    border-color: transparent
+
+@keyframes blink-b
+  50%
+    border-color: transparent
+
+.honeypot
+  position: absolute
+  left: -9999px
+  width: 1px
+  height: 1px
+  opacity: 0
+
+// ---- donation -------------------------------------------------------------------------------
+.amounts
+  display: grid
+  grid-template-columns: repeat(4, minmax(0, 1fr))
+  gap: 0.5rem
+
+  @media (max-width: $mobile-breakpoint)
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+
+.amount
+  padding: 0.35rem 0.3rem 0.25rem 0
+  border: 0
+  border-top: var(--stroke-width) solid var(--stroke)
+  border-radius: 0
+  background: none
+  color: inherit
+  font: inherit
+  line-height: 1
+  text-align: left
+  cursor: pointer
+
+  &[aria-pressed='true']
+    padding-left: 0.3rem
+    background: var(--stroke)
+    color: var(--color-background)
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px
+
+.other
+  display: flex
+  gap: 0.4rem
+  align-items: baseline
+  margin-top: 0.75rem
+  border-bottom: var(--stroke-width) solid var(--stroke)
+
+  input
+    flex: 1
+    min-width: 0
+    padding: 0.5rem 0
+    border: 0
+    background: transparent
+    color: inherit
+    font: inherit
+
+    &::placeholder
+      color: inherit
+      opacity: 0.5
+
+    &:focus
+      outline: none
+
+.pay
+  display: grid
+  gap: 0.5rem
+  margin-top: 1.25rem
+
+  &[data-disabled]
+    opacity: 0.5
+    pointer-events: none
+
+.wallet
+  min-height: 44px
+
+  &[hidden]
+    display: none
+
+.card
+  display: flex
+  justify-content: space-between
+  align-items: center
+  height: 2.75rem
+  padding: 0 0.75rem
+  border: var(--stroke-width) solid var(--stroke)
+  border-radius: 0
+  background: none
+  color: inherit
+  font: inherit
+  cursor: pointer
+
+  svg
+    width: 28px
+    height: 10px
+    fill: none
+    stroke: currentColor
+    stroke-width: var(--stroke-width)
+
+  &:disabled
+    cursor: default
+    opacity: 0.6
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px

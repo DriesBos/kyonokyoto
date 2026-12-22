@@ -72,8 +72,8 @@ export const uiText = {
     pageHeading: (city: string) => `${city} art & culture calendar`,
     eventHighlights: (city: string) => `${city} event highlights`,
     viewAllEvents: (city: string) => `View all ${city} events`,
-    eventsToday: (count: number, city: string) =>
-      `${count} ${city} ${count === 1 ? 'event' : 'events'} today`,
+    eventCount: (count: number, city: string) =>
+      `${count} ${city} ${count === 1 ? 'event' : 'events'}`,
     currentCity: 'current city',
     citiesAria: 'Cities',
     itemsPerRow: 'Items per row',
@@ -159,7 +159,7 @@ export const uiText = {
     pageHeading: (city: string) => `${city}の展覧会・文化イベントカレンダー`,
     eventHighlights: (city: string) => `${city}の注目イベント`,
     viewAllEvents: (city: string) => `${city}のイベントをすべて見る`,
-    eventsToday: (count: number, city: string) => `本日の${city}のイベント ${count}件`,
+    eventCount: (count: number, city: string) => `${city}のイベント ${count}件`,
     currentCity: '現在の都市',
     citiesAria: '都市',
     itemsPerRow: '1行の表示数',

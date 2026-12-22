@@ -1,0 +1,298 @@
+// About page: logo, a narrow text column, the compact footer.
+.header
+  padding: max(0.5rem, env(safe-area-inset-top)) 0 0.5rem
+
+// /about/ puts the back link in the header row, right-aligned (/privacy/ has none there)
+.headerRow
+  display: flex
+  justify-content: space-between
+  align-items: flex-start
+  padding-right: var(--page-padding-x)
+
+  // fixed in the top-right corner while the page scrolls (Dries 2026-12-21), on a background
+  // patch so boxes and text pass under it cleanly
+  .back
+    position: fixed
+    top: max(0.5rem, env(safe-area-inset-top))
+    right: max(var(--page-padding-x), env(safe-area-inset-right))
+    z-index: 10
+    margin: 0
+    padding: 0.25rem 0 0.25rem 0.5rem
+    background: var(--color-background)
+
+.logo
+  display: inline-block
+  padding-left: var(--page-padding-x)
+  color: var(--color-text)
+
+  svg
+    display: block
+    height: calc(var(--type-logo-size) * 1.22)
+    width: auto
+
+
+
+
+.form
+  display: grid
+  justify-items: start
+  gap: 1rem
+  margin: 1.5rem 0 2rem
+
+.field
+  display: grid
+  gap: 0.25rem
+  width: 100%
+
+  input
+    width: 100%
+    padding: 0.5rem 0
+    border: 0
+    border-bottom: var(--stroke-width) solid var(--stroke)
+    border-radius: 0
+    background: transparent
+    color: var(--color-text)
+    font: inherit
+
+    &:focus-visible
+      outline: none
+      border-bottom-width: calc(var(--stroke-width) * 2)
+
+.consent
+  display: flex
+  gap: 0.5rem
+  align-items: flex-start
+  font-size: 0.875em
+
+  input
+    margin-top: 0.2em
+    accent-color: var(--stroke)
+
+.formNote
+  margin: 0
+
+.honeypot
+  position: absolute
+  left: -9999px
+  width: 1px
+  height: 1px
+  opacity: 0
+
+// shared with /privacy/
+.heading
+  margin: 2.5rem 0 0.75rem
+  font-size: var(--type-step-1)
+  font-weight: 400
+
+.list
+  margin: 0 0 1em
+  padding-left: 1.2em
+
+  li + li
+    margin-top: 0.5em
+
+// Back to the Kyoto page: the venue pages' long arrow + "back" (VenuePage.module.sass .back)
+.back
+  display: inline-flex
+  align-items: center
+  gap: 0.5rem
+  // WCAG 2.5.8 target size
+  padding-block: 0.25rem
+  margin-bottom: 1.5rem
+  color: inherit
+  text-decoration: none
+  font-size: var(--type-meta-size)
+  text-transform: lowercase
+
+  svg
+    width: 3rem
+    height: 1rem
+    fill: none
+    stroke: currentColor
+    stroke-width: 2
+    overflow: visible
+
+  path
+    vector-effect: non-scaling-stroke
+
+// About hero (Dries 2026-12-21): fills the screen under the logo; the box field covers it and
+// the title + paragraph sit in the clear middle cells (aboutBoxGrids in lib/boxCluster.ts).
+.hero
+  position: relative
+  container-type: inline-size
+  display: grid
+  place-items: center
+  min-height: calc(100svh - 4.5rem)
+  // the top and bottom box rows sit in this padding when the text is taller than the screen
+  padding: 7rem var(--page-padding-x)
+  overflow: hidden
+  color: var(--color-text)
+
+// title and text share one left edge in a centred column (Dries 2026-12-22)
+.intro
+  position: relative
+  z-index: 1
+  max-width: min(36rem, 48cqi)
+  text-align: left
+  font-size: var(--type-step-0)
+  line-height: 1.4
+
+  // Dries 2026-12-22: blocky without justifying; balance evens the line lengths (Chrome
+  // balances up to 6 lines, so the column stays wide enough on desktop to keep under that)
+  p
+    margin: 0
+    text-wrap: balance
+
+  p + p
+    margin-top: 1em
+
+// "donation" and "feedback or tips" open the modals (SiteModals), Dries 2026-12-22
+.inlineLink
+  color: inherit
+  text-decoration: underline
+  text-decoration-thickness: var(--stroke-width)
+  text-underline-offset: 0.18em
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px
+
+.introTitle
+  margin: 0 0 1.25rem
+  font-size: var(--type-step-5)
+  font-weight: 400
+  line-height: 1.12
+
+// same jittered-grid maths as the divider cluster (BoxCluster.module.sass .slot)
+.boxField
+  --cluster-dx: calc(var(--space-offset, 1.5rem) * 0.25)
+  --cluster-dy: calc(var(--space-offset, 1.5rem) * 0.25)
+  --cols: 8
+  --rows: 8
+  position: absolute
+  inset: 1rem var(--page-padding-x) 1rem
+
+.slot
+  --col: var(--wide-col)
+  --row: var(--wide-row)
+  --x: var(--wide-x)
+  --y: var(--wide-y)
+  position: absolute
+  width: max-content
+  left: calc((var(--col) + 0.06 + var(--x) * 0.88) / var(--cols) * 100%)
+  top: calc((var(--row) + 0.08 + var(--y) * 0.84) / var(--rows) * 100%)
+  transform: translate(calc(var(--x) * -100%), calc(var(--y) * -100%))
+
+@container (max-width: 1100px)
+  .boxField
+    --cols: 5
+    --rows: 8
+
+  .slot
+    --col: var(--medium-col)
+    --row: var(--medium-row)
+    --x: var(--medium-x)
+    --y: var(--medium-y)
+
+  .hiddenMedium
+    display: none
+
+  .intro
+    max-width: min(36rem, 58cqi)
+
+// phones: a band of boxes above the text (like the privacy page). The hero is the query
+// container, so its own rules go in a viewport query (it spans the full width anyway).
+@media (max-width: 560px)
+  .hero
+    display: block
+    min-height: 0
+    padding: 1rem var(--page-padding-x) 4rem
+
+@container (max-width: 560px)
+  .boxField
+    --cols: 2
+    --rows: 3
+    position: relative
+    inset: auto
+    width: 100%
+    height: 14rem
+    margin-bottom: 2rem
+
+  .slot
+    --col: var(--small-col)
+    --row: var(--small-row)
+    --x: var(--small-x)
+    --y: var(--small-y)
+
+  .hiddenSmall
+    display: none
+
+  .intro
+    max-width: 100%
+
+  .introTitle
+    font-size: var(--type-step-4)
+
+  // the divider cluster grows its labels to step-1 on phones; here they must fit half a column
+  .boxField [data-cluster-box] > span:not(svg)
+    font-size: var(--type-step-0)
+
+// Privacy page: same header and boxes; the long text sits in a centred column and the boxes
+// fill the side columns (privacyBoxGrids in lib/boxCluster.ts).
+.page
+  position: relative
+  container-type: inline-size
+  overflow: hidden
+  padding: 4rem var(--page-padding-x) 2rem
+  color: var(--color-text)
+  font-size: var(--type-step-0)
+  line-height: 1.4
+
+  p
+    margin: 0 0 1em
+
+  a
+    color: inherit
+
+.column
+  position: relative
+  z-index: 1
+  max-width: min(38rem, 48cqi)
+  margin: 0 auto
+
+.pageTitle
+  margin: 0 0 2rem
+  font-size: var(--type-step-5)
+  font-weight: 400
+  line-height: 1.12
+
+.boxField[data-page='privacy']
+  --rows: 10
+  inset: 2rem var(--page-padding-x)
+
+@container (max-width: 1100px)
+  .boxField[data-page='privacy']
+    --cols: 6
+    --rows: 10
+
+  .column
+    max-width: min(38rem, 64cqi)
+
+// phones: no room beside the text, so the boxes become a band above it
+@container (max-width: 560px)
+  .boxField[data-page='privacy']
+    --cols: 2
+    --rows: 3
+    position: relative
+    inset: auto
+    height: 14rem
+    margin-bottom: 2rem
+
+  .page
+    padding-top: 1rem
+
+  .column
+    max-width: 100%
+
+  .pageTitle
+    font-size: var(--type-step-4)

@@ -20,10 +20,17 @@ test('production footer keeps V1 content without the ruled background', async ()
   assert.match(styles, /flex: 0 0 50%/);
   assert.match(styles, /background: none/);
   assert.doesNotMatch(styles, /repeating-linear-gradient/);
-  assert.match(page, /<SiteFooter\s+compact\s+className=\{styles\.blocksFooter\}/);
-  assert.match(blocksStyles, /\.blocksFooter[\s\S]*padding-top: 10vmin/);
+  assert.match(page, /<SiteFooter\s+className=\{styles\.blocksFooter\}/);
+  // Dries 2026-12-21: content end to page bottom is 50vh, footer included
+  assert.match(styles, /flex: 0 0 50vh[\s\S]*height: 50vh/);
+  assert.doesNotMatch(blocksStyles, /padding-top: 10vmin/);
   assert.match(footer, /className\?: string/);
   assert.match(footer, /compact\?: boolean/);
-  assert.match(footer, /\{!compact && \(/);
+  // Dries 2026-12-21: links left (double gap after about and newsletter), slogan + credit from 50%
+  assert.match(
+    footer,
+    /about[\s\S]*wideGap[\s\S]*instagram[\s\S]*newsletter[\s\S]*wideGap[\s\S]*privacy/,
+  );
+  assert.match(footer, /enjoyCulture\(cityLabel\)\}\.[\s\S]*siteBy/);
   assert.match(styles, /\&\[data-compact\][\s\S]*height: auto[\s\S]*position: static/);
 });

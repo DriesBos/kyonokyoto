@@ -1,3 +1,5 @@
+@use '@/styles/variables' as *
+
 // Padding at the 16px root: 8px left, 16px top and right, 24px bottom.
 .footer
   --footer-stroke: var(--stroke-width)
@@ -6,9 +8,11 @@
   --footer-pad-bottom: calc(1.5rem + env(safe-area-inset-bottom))
   --footer-pad-left: .5rem
   position: relative
-  flex: 0 0 66vh
+  // Dries 2026-12-21: from the end of the content to the bottom of the page is 50vh, footer
+  // included; the footer's lines sit at its bottom
+  flex: 0 0 50vh
   width: 100%
-  height: 66vh
+  height: 50vh
   padding: var(--footer-pad-top) var(--footer-pad-right) var(--footer-pad-bottom) var(--footer-pad-left)
   background: none
   color: var(--color-text)
@@ -30,7 +34,8 @@
   gap: 0
   max-width: 100%
 
-// "Site by" and "Enjoy … Culture" each take half the width.
+// Two halves (Dries 2026-12-21): site links on the left, slogan + credit from 50%, the arrow at
+// the right edge. Every label sits on the same bottom line.
 .half
   display: flex
   flex: 0 0 50%
@@ -43,18 +48,43 @@
   .scrollTop
     margin-left: auto
 
-.credit,
+.links,
 .note
   margin: 0
   background: var(--color-background)
   color: var(--color-text)
   font-size: var(--type-step-0)
   line-height: 1
+
+// about [2 gaps] instagram [gap] newsletter [2 gaps] privacy
+.links
+  display: flex
+  flex-wrap: wrap
+  column-gap: var(--control-gap)
+  row-gap: 0.75rem
+  white-space: nowrap
+
+  .wideGap
+    margin-left: var(--control-gap)
+
+.note
+  white-space: nowrap
+
+// the newsletter link opens into a 16rem field in place (NewsletterInline); 11rem on phones
+.newsletter
+  --nl-stroke: var(--footer-stroke)
+  --nl-open: 16rem
+
+  @media (max-width: $mobile-breakpoint)
+    --nl-open: 11rem
+
+.credit
   white-space: nowrap
 
 // Same top line as the header nav buttons (GeneralButton .content): the label sits 4px under
 // a var(--stroke-width) line that runs 1px past it each side.
-.credit a
+.note a,
+.links > a
   position: relative
   display: inline-block
   padding: calc(var(--footer-stroke) + 4px) 1px 0
@@ -80,20 +110,6 @@
   &:focus-visible
     outline: 2px solid currentColor
     outline-offset: 2px
-
-.mark
-  display: flex
-  flex: 0 1 5.5rem
-  flex-direction: column
-  justify-content: space-between
-  width: 5.5rem
-  min-width: 0
-  height: 1.5rem
-
-  span
-    width: 100%
-    height: var(--footer-stroke)
-    background: currentColor
 
 .scrollTop
   z-index: 1
@@ -137,14 +153,48 @@
     transform: translateY(var(--press-depth))
     transition: transform var(--press-down), clip-path var(--press-down)
 
-@media (max-width: 425px)
-  .half
-    gap: .75rem
+// Phones (Dries 2026-12-21): three lines, slogan, then the links, then the credit, with the
+// scroll-up arrow at the bottom right. The halves and the slogan's line step aside
+// (display: contents) so their parts sit straight in the grid.
+@media (max-width: $mobile-breakpoint)
+  // 1rem more air under the stack than on desktop
+  .footer
+    --footer-pad-bottom: calc(2.5rem + env(safe-area-inset-bottom))
 
-  .mark
-    flex-basis: 2.5rem
-    width: 2.5rem
+  .content
+    display: grid
+    grid-template-columns: minmax(0, 1fr) auto
+    grid-template-areas: 'slogan arrow' 'links arrow' 'credit arrow'
+    row-gap: 1.5rem
+    column-gap: 1.5rem
+    align-items: end
 
-  // Half a phone width can't fit the line, so it wraps instead of pushing the arrow out.
+  .half,
   .note
+    display: contents
+
+  .slogan
+    grid-area: slogan
     white-space: normal
+
+  .links
+    grid-area: links
+
+    // even gaps when stacked (Dries 2026-12-21)
+    .wideGap
+      margin-left: 0
+
+  .credit
+    grid-area: credit
+
+  .slogan,
+  .credit
+    justify-self: start
+    background: var(--color-background)
+    font-size: var(--type-step-0)
+    line-height: 1
+
+  .end .scrollTop
+    grid-area: arrow
+    align-self: end
+    margin-left: 0

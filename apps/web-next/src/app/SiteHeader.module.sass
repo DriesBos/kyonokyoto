@@ -144,18 +144,14 @@
 .cityButton [data-general-button-label]
   text-transform: capitalize
 
-// Testing aid (local builds only): images link, venues button + panel, desktop only. The socials
-// link (local + preview builds) is desktop only too. On phones the filter
-// button is first again, so it takes back the edge padding.
+// Dev items (local + preview builds, behind the "dev" button): images, venues and socials are
+// desktop only; on phones the dev button expands to cities alone.
 @media (max-width: $mobile-breakpoint)
   .imagesLink,
   .socialsLink,
   .venuesToggle,
   .venuesPanel
     display: none !important
-
-  .toolbar .venuesToggle + .filterToggle
-    padding-left: var(--page-padding-x)
 
 @media (max-width: $mobile-breakpoint)
   .filterToggle

@@ -1,0 +1,229 @@
+@use '@/styles/variables' as *
+
+// Compact newsletter signup (NewsletterInline.tsx). Footer: closed it looks like the other footer
+// links (label 4px under a top line); open, the line drops to underline the input, the label
+// slides to the right end and becomes "submit", and a pulsing line marks the empty field.
+.root
+  --nl-stroke: var(--stroke-width)
+  // the label's distance from the top line, as on the footer links and header buttons
+  --nl-pad: calc(var(--nl-stroke) + 4px)
+  --nl-open: 16rem
+  --nl-time: 450ms
+  --nl-ease: cubic-bezier(0.65, 0, 0.35, 1)
+  position: relative
+  display: inline-block
+  width: var(--nl-closed, auto)
+  margin: 0
+  color: inherit
+  font-size: inherit
+  line-height: 1
+  white-space: nowrap
+  vertical-align: bottom
+  transition: width var(--nl-time) var(--nl-ease)
+
+  &[data-open]
+    width: var(--nl-open)
+
+  &[data-variant='card']
+    display: block
+    width: 100%
+
+// in flow but invisible: the closed width (the label's) and the line height
+.sizer
+  display: block
+  padding: var(--nl-pad) 1px 0
+  visibility: hidden
+
+.line
+  position: absolute
+  top: 0
+  right: 0
+  left: 0
+  border-top: var(--nl-stroke) solid var(--stroke)
+  pointer-events: none
+  transition: top var(--nl-time) var(--nl-ease), transform var(--press-release)
+
+  // open: 4px under the text, clear of descenders
+  .root[data-open] &
+    top: calc(100% + 4px)
+
+// Closed footer label: same top-line spring as the other footer links.
+@media (hover: hover) and (prefers-reduced-motion: no-preference)
+  .root[data-collapsible]:not([data-open]):has(.action:hover:not([data-released])) .line
+    transform: translateY(var(--press-depth))
+    transition: top var(--nl-time) var(--nl-ease), transform var(--press-down)
+
+.input
+  position: absolute
+  top: 0
+  right: 4.5em
+  bottom: 0
+  left: 0
+  min-width: 0
+  margin: 0
+  padding: var(--nl-pad) 1px 0
+  border: 0
+  border-radius: 0
+  outline: none
+  appearance: none
+  background: transparent
+  color: inherit
+  font: inherit
+  line-height: 1
+  caret-color: currentColor
+  opacity: 0
+  pointer-events: none
+  transition: opacity 200ms ease
+
+  .root[data-open] &
+    opacity: 1
+    pointer-events: auto
+    transition-delay: calc(var(--nl-time) * 0.6)
+
+  // the pulsing line stands in for the caret until the first character
+  .root[data-empty] &
+    caret-color: transparent
+
+  .root[data-status='done'] &
+    opacity: 0
+    transition-delay: 0s
+
+  // iOS zooms into inputs under 16px: draw at 16px, scaled back to the 14px phone root
+  @media (max-width: $mobile-breakpoint) and (any-pointer: coarse)
+    right: auto
+    bottom: auto
+    width: calc((100% - 4.5rem) / 0.875)
+    height: calc(100% / 0.875)
+    padding-top: calc(var(--nl-pad) / 0.875)
+    font-size: 16px
+    transform: scale(0.875)
+    transform-origin: 0 0
+
+.caret
+  position: absolute
+  top: var(--nl-pad)
+  left: 1px
+  width: var(--nl-stroke)
+  height: 1em
+  background: currentColor
+  opacity: 0
+  pointer-events: none
+
+  .root[data-open][data-empty]:not([data-status='done']) .input:focus ~ &
+    // waits for the line to land in its underline spot
+    animation: nl-caret 1.1s ease-in-out var(--nl-time) infinite both
+
+    @media (prefers-reduced-motion: reduce)
+      animation: none
+      opacity: 1
+
+  .root[data-variant='card'][data-open][data-empty]:not([data-status='done']) .input:focus ~ &
+    animation-delay: 0s
+
+@keyframes nl-caret
+  0%, 100%
+    opacity: 0
+  50%
+    opacity: 1
+
+.thanks
+  position: absolute
+  top: 0
+  left: 0
+  padding: var(--nl-pad) 1px 0
+  opacity: 0
+  pointer-events: none
+  transition: opacity 300ms ease
+
+  .root[data-status='done'] &
+    opacity: 1
+    transition-delay: 150ms
+
+.action
+  position: absolute
+  top: 0
+  left: 0
+  display: grid
+  margin: 0
+  padding: var(--nl-pad) 1px 0
+  border: 0
+  border-radius: 0
+  appearance: none
+  -webkit-tap-highlight-color: transparent
+  background: none
+  color: inherit
+  font: inherit
+  line-height: 1
+  cursor: pointer
+  transition: left var(--nl-time) var(--nl-ease), transform var(--nl-time) var(--nl-ease), opacity 300ms ease
+
+  // open: right-aligned at the far end of the underline
+  .root[data-open] &
+    left: 100%
+    transform: translateX(-100%)
+    // the hidden "newsletter" text keeps the button wide; only "submit" takes clicks
+    pointer-events: none
+
+  .root[data-status='done'] &
+    opacity: 0
+
+  &:disabled
+    cursor: default
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px
+
+  > span
+    grid-area: 1 / 1
+    transition: opacity 180ms ease
+
+.actionClosed
+  justify-self: start
+  // closing: the label comes back once the slide is mostly done
+  transition-delay: calc(var(--nl-time) * 0.5) !important
+
+  .root[data-open] &
+    opacity: 0
+    transition-delay: 0s !important
+
+.actionOpen
+  justify-self: end
+  opacity: 0
+  pointer-events: none
+
+  .root[data-open] &
+    opacity: 1
+    pointer-events: auto
+    transition-delay: calc(var(--nl-time) * 0.5)
+
+.honeypot
+  position: absolute
+  left: -9999px
+  width: 1px
+  height: 1px
+  opacity: 0
+
+// A bad address or a failed send: the underline blinks hard, like the card pills.
+.line
+  &[data-nudge='odd']
+    animation: nl-nudge-a 0.4s steps(1) 3
+
+  &[data-nudge='even']
+    animation: nl-nudge-b 0.4s steps(1) 3
+
+  @media (prefers-reduced-motion: reduce)
+    &[data-nudge]
+      animation: none
+
+@keyframes nl-nudge-a
+  0%
+    opacity: 1
+  50%
+    opacity: 0
+
+@keyframes nl-nudge-b
+  0%
+    opacity: 1
+  50%
+    opacity: 0

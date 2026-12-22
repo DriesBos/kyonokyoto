@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { uiText, type AppLocale } from '@/lib/i18n';
 import { pressSpringHandlers } from '@/lib/pressSpring';
+import { ABOUT_HREF, INSTAGRAM_URL, PRIVACY_HREF } from '@/lib/siteLinks';
+import NewsletterInline from './NewsletterInline';
+import SiteModals from './SiteModals';
 import styles from './SiteFooter.module.sass';
 
 export function ArrowLong() {
@@ -69,28 +72,59 @@ export default function SiteFooter({
       data-site-footer
       data-compact={compact || undefined}
     >
+      {/* Dries 2026-12-21: two halves on one line. Left: the site links. Right, from 50%: the
+          slogan and the credit, then the scroll-up arrow at the right edge. Phones stack them:
+          slogan, links, credit, with the arrow at the bottom right (SiteFooter.module.sass). */}
       <div className={styles.content}>
         <div className={styles.half}>
-          <p className={styles.credit}>
-            {uiText[locale].siteBy}{' '}
+          {/* English labels in every locale, like the header */}
+          <nav className={styles.links} aria-label="site">
+            <a href={ABOUT_HREF} {...pressSpringHandlers}>
+              about
+            </a>
             <a
-              href="https://driesbos.com"
+              className={styles.wideGap}
+              href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
               {...pressSpringHandlers}
             >
-              Dries Bos
+              instagram
             </a>
-          </p>
+            {/* Dries 2026-12-21: opens in place into the signup field (NewsletterInline) */}
+            <NewsletterInline collapsible label="newsletter" className={styles.newsletter} />
+            {/* Dries 2026-12-22: open the donation and message modals (SiteModals) */}
+            <a
+              className={styles.wideGap}
+              href="#donation"
+              data-site-modal="donation"
+              {...pressSpringHandlers}
+            >
+              donation
+            </a>
+            <a href="#message" data-site-modal="message" {...pressSpringHandlers}>
+              feedback
+            </a>
+            <a className={styles.wideGap} href={PRIVACY_HREF} {...pressSpringHandlers}>
+              privacy
+            </a>
+          </nav>
         </div>
         <div className={`${styles.half} ${styles.end}`}>
-          {!compact && (
-            <span className={styles.mark} aria-hidden="true">
-              <span />
-              <span />
+          <p className={styles.note}>
+            <span className={styles.slogan}>{uiText[locale].enjoyCulture(cityLabel)}.</span>{' '}
+            <span className={styles.credit}>
+              {uiText[locale].siteBy}{' '}
+              <a
+                href="https://driesbos.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                {...pressSpringHandlers}
+              >
+                Dries Bos
+              </a>
             </span>
-          )}
-          <p className={styles.note}>{uiText[locale].enjoyCulture(cityLabel)}</p>
+          </p>
           <button
             ref={scrollTopRef}
             className={styles.scrollTop}
@@ -111,6 +145,7 @@ export default function SiteFooter({
           </button>
         </div>
       </div>
+      <SiteModals />
     </footer>
   );
 }

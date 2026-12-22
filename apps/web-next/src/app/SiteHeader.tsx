@@ -97,6 +97,10 @@ export default function SiteHeader({
   filterOpenRef.current = filterOpen;
   const [citiesOpen, setCitiesOpen] = useState(false);
   const [venuesOpen, setVenuesOpen] = useState(false);
+  // Local + preview builds: the testing aids (images, venues, socials, cities) sit behind one "dev"
+  // button that opens them on a row under the toolbar, like the filter panel (Dries 2026-12-21).
+  // Production shows none of them.
+  const [devOpen, setDevOpen] = useState(false);
   const [activeVenues, setActiveVenues] = useState<Set<string>>(() => new Set());
   // Picked filters as tokens: type:<type>, sub:<type>:<sub>, place:<place> (data/categories.mjs).
   const [activeFilters, setActiveFilters] = useState<Set<string>>(
@@ -155,6 +159,8 @@ export default function SiteHeader({
     fadeIn(fresh);
   }, [subGroupsKey, showSaved, filterPanelRef]);
   const showVenueControls = venues.length > 0;
+  const showDevControls = showVenueControls || SOCIALS_ENABLED || CITY_SWITCHER_ENABLED;
+  const devPanelRef = useDisclosurePanel(devOpen);
   const mapOpenRef = useRef(mapOpen);
   mapOpenRef.current = mapOpen;
 
@@ -186,12 +192,14 @@ export default function SiteHeader({
       setFilterOpen(false);
       setCitiesOpen(false);
       setVenuesOpen(false);
+      setDevOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setFilterOpen(false);
       setCitiesOpen(false);
       setVenuesOpen(false);
+      setDevOpen(false);
       if (mapOpenRef.current) onMapToggle();
     };
     document.addEventListener('mousedown', close);
@@ -246,7 +254,7 @@ export default function SiteHeader({
 
   // Open panels close once the page has scrolled half a viewport away from where they opened.
   useEffect(() => {
-    if (!filterOpen && !citiesOpen && !venuesOpen) return;
+    if (!filterOpen && !citiesOpen && !venuesOpen && !devOpen) return;
     const root = scrollRoot();
     const target = root ?? window;
     const scrollTop = () => (root ? root.scrollTop : window.scrollY);
@@ -257,10 +265,11 @@ export default function SiteHeader({
       setFilterOpen(false);
       setCitiesOpen(false);
       setVenuesOpen(false);
+      setDevOpen(false);
     };
     target.addEventListener('scroll', onScroll, { passive: true });
     return () => target.removeEventListener('scroll', onScroll);
-  }, [filterOpen, citiesOpen, venuesOpen]);
+  }, [filterOpen, citiesOpen, venuesOpen, devOpen]);
 
   // Apply the picks to the cards (lib/applyCardFilters), then tell the map (lib/filterStore).
   useEffect(() => {
@@ -375,47 +384,29 @@ export default function SiteHeader({
             role="group"
           >
             <div className={styles.toolbar}>
-              {showVenueControls && (
-                // testing aid like venues (local builds only): rate event images at /dev/images/
+              {showDevControls && (
                 <GeneralButton
-                  className={styles.imagesLink}
                   edge="first"
                   verticalPadding="full"
-                  label="images"
-                  href={`/dev/images/?city=${city}`}
-                />
-              )}
-              {showVenueControls && (
-                <GeneralButton
-                  className={styles.venuesToggle}
-                  verticalPadding="full"
-                  label="venues"
+                  label="dev"
                   showDot
-                  pressed={venuesOpen || activeVenues.size > 0}
-                  aria-expanded={venuesOpen}
-                  aria-controls="site-header-venues"
+                  pressed={devOpen}
+                  aria-expanded={devOpen}
+                  aria-controls="site-header-dev"
                   onClick={() => {
-                    setVenuesOpen((open) => !open);
-                    setFilterOpen(false);
+                    setDevOpen((open) => !open);
+                    // the venues and cities panels belong to the dev items: close them with it
+                    setVenuesOpen(false);
                     setCitiesOpen(false);
+                    setFilterOpen(false);
                   }}
-                />
-              )}
-              {SOCIALS_ENABLED && (
-                // local + preview builds: propose and approve Instagram posts at /dev/socials/
-                <GeneralButton
-                  className={styles.socialsLink}
-                  edge={showVenueControls ? undefined : 'first'}
-                  verticalPadding="full"
-                  label="socials"
-                  href={`/dev/socials/?city=${city}`}
                 />
               )}
               {showFilterControls && (
                 <GeneralButton
                   className={styles.filterToggle}
-                  // the dev-only venues / socials buttons take the first slot on desktop (see the sass)
-                  edge={showVenueControls || SOCIALS_ENABLED ? undefined : 'first'}
+                  // the dev button takes the first slot on local and preview builds
+                  edge={showDevControls ? undefined : 'first'}
                   verticalPadding="full"
                   label={copy.filter}
                   showDot
@@ -428,11 +419,12 @@ export default function SiteHeader({
                     setFilterOpen((open) => !open);
                     setCitiesOpen(false);
                     setVenuesOpen(false);
+                    setDevOpen(false);
                   }}
                 />
               )}
               <GeneralButton
-                edge={showFilterControls ? undefined : 'first'}
+                edge={showFilterControls || showDevControls ? undefined : 'first'}
                 verticalPadding="full"
                 label={copy.map}
                 showDot
@@ -444,26 +436,10 @@ export default function SiteHeader({
                   setFilterOpen(false);
                   setCitiesOpen(false);
                   setVenuesOpen(false);
+                  setDevOpen(false);
                   onMapToggle();
                 }}
               />
-              {CITY_SWITCHER_ENABLED && (
-                <GeneralButton
-                  verticalPadding="full"
-                  label={copy.cities}
-                  showDot
-                  pressed={citiesOpen}
-                  aria-label={`${copy.cities}, ${copy.currentCity}: ${currentCityLabel}`}
-                  data-city-disclosure
-                  aria-expanded={citiesOpen}
-                  aria-controls="site-header-cities"
-                  onClick={() => {
-                    setCitiesOpen((open) => !open);
-                    setFilterOpen(false);
-                    setVenuesOpen(false);
-                  }}
-                />
-              )}
               {otherLocale && (
                 <GeneralButton
                   verticalPadding="full"
@@ -493,6 +469,79 @@ export default function SiteHeader({
           </div>
           {/* The panels sit outside the nav column so on phones they can span the header's full
               width under the logo (SiteHeader.module.sass); on desktop they stay right-aligned. */}
+          {showDevControls && (
+            <div
+              className={styles.panel}
+              id="site-header-dev"
+              ref={devPanelRef}
+              data-dev-options
+              data-open={devOpen || undefined}
+              aria-label="dev"
+              role="group"
+              aria-hidden={!devOpen}
+              inert={!devOpen ? true : undefined}
+            >
+              {showVenueControls && (
+                // testing aid like venues (local builds only): rate event images at /dev/images/
+                <GeneralButton
+                  className={styles.imagesLink}
+                  verticalPadding="full"
+                  label="images"
+                  href={`/dev/images/?city=${city}`}
+                  tabIndex={devOpen ? undefined : -1}
+                  data-panel-button
+                />
+              )}
+              {showVenueControls && (
+                <GeneralButton
+                  className={styles.venuesToggle}
+                  verticalPadding="full"
+                  label="venues"
+                  showDot
+                  pressed={venuesOpen || activeVenues.size > 0}
+                  aria-expanded={venuesOpen}
+                  aria-controls="site-header-venues"
+                  tabIndex={devOpen ? undefined : -1}
+                  data-panel-button
+                  onClick={() => {
+                    setVenuesOpen((open) => !open);
+                    setFilterOpen(false);
+                    setCitiesOpen(false);
+                  }}
+                />
+              )}
+              {SOCIALS_ENABLED && (
+                // local + preview builds: propose and approve Instagram posts at /dev/socials/
+                <GeneralButton
+                  className={styles.socialsLink}
+                  verticalPadding="full"
+                  label="socials"
+                  href={`/dev/socials/?city=${city}`}
+                  tabIndex={devOpen ? undefined : -1}
+                  data-panel-button
+                />
+              )}
+              {CITY_SWITCHER_ENABLED && (
+                <GeneralButton
+                  verticalPadding="full"
+                  label={copy.cities}
+                  showDot
+                  pressed={citiesOpen}
+                  aria-label={`${copy.cities}, ${copy.currentCity}: ${currentCityLabel}`}
+                  data-city-disclosure
+                  aria-expanded={citiesOpen}
+                  aria-controls="site-header-cities"
+                  tabIndex={devOpen ? undefined : -1}
+                  data-panel-button
+                  onClick={() => {
+                    setCitiesOpen((open) => !open);
+                    setFilterOpen(false);
+                    setVenuesOpen(false);
+                  }}
+                />
+              )}
+            </div>
+          )}
           {showVenueControls && (
             <DevVenuePanel
               venues={venues}
