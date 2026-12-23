@@ -4,8 +4,11 @@ import test from 'node:test';
 import {
   checkMessage,
   createRateLimiter,
-  donationYen,
-  formatYen,
+  countryFromHeaders,
+  currencyForCountry,
+  donationAmount,
+  formatDonation,
+  toStripeAmount,
   messageEmail,
   modalFromHash,
 } from '../src/lib/siteModals.ts';
@@ -22,23 +25,43 @@ test('modal hashes: #donation, #message and the Checkout return', () => {
   assert.equal(modalFromHash(''), null);
 });
 
-test('donation amounts are whole yen from ¥100 to ¥100,000', () => {
-  assert.equal(donationYen(1000), 1000);
-  assert.equal(donationYen('2,000'), 2000);
-  assert.equal(donationYen('¥1500'), 1500);
-  assert.equal(donationYen(99), null);
-  assert.equal(donationYen(100001), null);
-  assert.equal(donationYen('abc'), null);
-  assert.equal(donationYen(undefined), null);
-  assert.equal(formatYen(3000), '¥3,000');
+test('donation currency follows the country: yen in Japan, euro in Europe, else dollars', () => {
+  assert.equal(currencyForCountry('JP'), 'jpy');
+  assert.equal(currencyForCountry('jp'), 'jpy');
+  for (const code of ['NL', 'DE', 'FR', 'GB', 'CH', 'NO'])
+    assert.equal(currencyForCountry(code), 'eur');
+  for (const code of ['US', 'AU', 'KR', 'TW', '']) assert.equal(currencyForCountry(code), 'usd');
+  assert.equal(currencyForCountry(null), 'usd');
+  const geo = btoa(JSON.stringify({ country: { code: 'NL', name: 'Netherlands' } }));
+  assert.equal(countryFromHeaders(new Headers({ 'x-nf-geo': geo })), 'NL');
+  assert.equal(countryFromHeaders(new Headers({ 'x-country': 'JP' })), 'JP');
+  assert.equal(countryFromHeaders(new Headers({ 'x-nf-geo': 'not base64 json' })), null);
+  assert.equal(countryFromHeaders(new Headers()), null);
 });
 
-test('messages need text up to 2000 characters; the email is optional', () => {
-  assert.deepEqual(checkMessage({ message: ' hi ', email: '' }), {
-    ok: true,
-    message: 'hi',
-    email: null,
-  });
+test('donation amounts: yen whole from ¥100 to ¥100,000, euro/dollars to the cent from 1 to 1,000', () => {
+  assert.equal(donationAmount(1000, 'jpy'), 1000);
+  assert.equal(donationAmount('2,000', 'jpy'), 2000);
+  assert.equal(donationAmount('¥1500', 'jpy'), 1500);
+  assert.equal(donationAmount(99, 'jpy'), null);
+  assert.equal(donationAmount(100001, 'jpy'), null);
+  assert.equal(donationAmount('7.50', 'eur'), 7.5);
+  assert.equal(donationAmount('€12', 'eur'), 12);
+  assert.equal(donationAmount('$0.99', 'usd'), null);
+  assert.equal(donationAmount(1001, 'usd'), null);
+  assert.equal(donationAmount('abc', 'eur'), null);
+  assert.equal(donationAmount(undefined, 'jpy'), null);
+  // Stripe wants minor units, and yen has none
+  assert.equal(toStripeAmount(1000, 'jpy'), 1000);
+  assert.equal(toStripeAmount(10, 'eur'), 1000);
+  assert.equal(toStripeAmount(7.5, 'usd'), 750);
+  assert.equal(formatDonation(3000, 'jpy'), '¥3,000');
+  assert.equal(formatDonation(10, 'eur'), '€10');
+  assert.equal(formatDonation(7.5, 'usd'), '$7.50');
+});
+
+test('messages need text up to 2000 characters and an email', () => {
+  assert.deepEqual(checkMessage({ message: ' hi ', email: '' }), { ok: false, reason: 'email' });
   assert.deepEqual(checkMessage({ message: 'hi', email: ' A@B.jp ' }), {
     ok: true,
     message: 'hi',

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { DONATION_CURRENCY } from '@/lib/siteModals';
+import { toStripeAmount, type DonationCurrency } from '@/lib/siteModals';
 
 // Minimal Stripe REST client, ported from Komorebi Reader (peace-rss lib/stripeServer.ts): no SDK,
 // two calls. Keys come from STRIPE_SECRET_KEY / STRIPE_PUBLISHABLE_KEY in the Netlify env vars
@@ -52,10 +52,10 @@ async function stripePost<T>(path: string, params: Record<string, string>): Prom
 }
 
 /** Apple Pay / Google Pay (Express Checkout Element): the sheet confirms with this secret. */
-export async function createDonationPaymentIntent(yen: number) {
+export async function createDonationPaymentIntent(amount: number, currency: DonationCurrency) {
   const intent = await stripePost<{ client_secret: string }>('/payment_intents', {
-    amount: String(yen),
-    currency: DONATION_CURRENCY,
+    amount: String(toStripeAmount(amount, currency)),
+    currency,
     // wallets pay as cards; must match the Elements options in DonationForm
     'allowed_payment_method_types[0]': 'card',
     description: DESCRIPTION,
@@ -66,13 +66,18 @@ export async function createDonationPaymentIntent(yen: number) {
 }
 
 /** "pay by card": Stripe's hosted Checkout page, back to the modal afterwards. */
-export async function createDonationCheckout(yen: number, origin: string, returnPath: string) {
+export async function createDonationCheckout(
+  amount: number,
+  currency: DonationCurrency,
+  origin: string,
+  returnPath: string,
+) {
   const session = await stripePost<{ url: string }>('/checkout/sessions', {
     mode: 'payment',
     submit_type: 'donate',
     'line_items[0][quantity]': '1',
-    'line_items[0][price_data][currency]': DONATION_CURRENCY,
-    'line_items[0][price_data][unit_amount]': String(yen),
+    'line_items[0][price_data][currency]': currency,
+    'line_items[0][price_data][unit_amount]': String(toStripeAmount(amount, currency)),
     'line_items[0][price_data][product_data][name]': DESCRIPTION,
     'payment_intent_data[description]': DESCRIPTION,
     'payment_intent_data[statement_descriptor_suffix]': STATEMENT_SUFFIX,

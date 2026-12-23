@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { pressSpringHandlers } from '@/lib/pressSpring';
+import { WideCaret } from './WideCaret';
 import styles from './NewsletterInline.module.sass';
 
 // Compact newsletter signup (Dries 2026-12-21), shared by the footer and the quarterly card.
@@ -175,6 +176,8 @@ export default function NewsletterInline({
         }}
       />
       <span className={styles.caret} aria-hidden="true" />
+      {/* typed text gets the wide caret; the empty field keeps its pulsing line */}
+      <WideCaret field={inputRef} off={empty} />
       <span className={styles.thanks} role="status">
         {status === 'done' ? 'Received, thank you!' : ''}
       </span>

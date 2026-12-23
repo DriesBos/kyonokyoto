@@ -80,10 +80,10 @@ export default function PrivacyPage() {
           {/* Dries 2026-12-22: the message and donation modals (SiteModals) */}
           <h2 className={styles.heading}>Messages</h2>
           <p>
-            When you send us a message, we receive what you wrote and, if you add it, your email
-            address, only to read your feedback and reply. The message is delivered by email through
-            Resend, Inc. in the United States, which you agree to when sending it, and is not kept
-            on the site. You can ask us to delete our copy at any time.
+            When you send us a message, we receive what you wrote and your email address, only to
+            read your feedback and reply. The message is delivered by email through Resend, Inc. in
+            the United States, which you agree to when sending it, and is not kept on the site. You
+            can ask us to delete our copy at any time.
           </p>
 
           <h2 className={styles.heading}>Donations</h2>

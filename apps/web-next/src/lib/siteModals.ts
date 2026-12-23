@@ -13,27 +13,97 @@ export const modalFromHash = (hash: string): { id: SiteModalId; thanks: boolean 
 };
 
 // ---- donation (Stripe) -------------------------------------------------------------------------
-// Yen is zero-decimal in Stripe: the amount is whole yen, not cents.
-export const DONATION_CURRENCY = 'jpy';
-export const DONATION_PRESETS = [500, 1000, 3000] as const;
-export const DONATION_DEFAULT = 1000;
-export const DONATION_MIN = 100;
-export const DONATION_MAX = 100000;
+// Currency by the visitor's country (Dries 2026-12-23): yen in Japan, euro in Europe, dollars
+// anywhere else, with a ¥ € $ switch for travellers. Fixed round amounts per currency, no
+// exchange rates. Amounts are whole units here; Stripe gets minor units (yen has none).
+export type DonationCurrency = 'jpy' | 'eur' | 'usd';
 
-/** Yen as typed ("2,000", "¥1500", 800) to a whole number, or null when out of range. */
-export const donationYen = (input: unknown): number | null => {
+type CurrencyRules = {
+  symbol: string;
+  presets: readonly [number, number, number];
+  default: number;
+  min: number;
+  max: number;
+  // Stripe's minor units per unit: 1 for zero-decimal yen, 100 for cents
+  minor: number;
+};
+
+export const DONATION_CURRENCIES: Record<DonationCurrency, CurrencyRules> = {
+  jpy: {
+    symbol: '¥',
+    // ≈ $6.50 / $10 / $19 at ¥155–160 per dollar (Dec 2026)
+    presets: [1000, 1500, 3000],
+    default: 1500,
+    min: 100,
+    max: 100000,
+    minor: 1,
+  },
+  eur: { symbol: '€', presets: [5, 10, 20], default: 10, min: 1, max: 1000, minor: 100 },
+  usd: { symbol: '$', presets: [5, 10, 20], default: 10, min: 1, max: 1000, minor: 100 },
+};
+
+export const DONATION_CURRENCY_ORDER: readonly DonationCurrency[] = ['jpy', 'eur', 'usd'];
+
+export const isDonationCurrency = (value: unknown): value is DonationCurrency =>
+  value === 'jpy' || value === 'eur' || value === 'usd';
+
+// EU and EEA countries plus the UK, Switzerland and Europe's other small states: euros, to keep
+// it to three currencies (Dries 2026-12-23).
+const EUROPE = new Set(
+  (
+    'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK ' +
+    'IS LI NO GB CH AD MC SM VA ME XK AL BA MK RS MD UA GI IM JE GG FO AX'
+  ).split(' '),
+);
+
+/** ISO 3166 alpha-2 country code (any case) → donation currency. Unknown → dollars. */
+export const currencyForCountry = (country: string | null | undefined): DonationCurrency => {
+  const code = (country ?? '').trim().toUpperCase();
+  if (code === 'JP') return 'jpy';
+  return EUROPE.has(code) ? 'eur' : 'usd';
+};
+
+/** Country from Netlify's geolocation headers (x-nf-geo is base64 JSON), or null locally. */
+export const countryFromHeaders = (headers: Headers): string | null => {
+  const direct = headers.get('x-country');
+  if (direct) return direct;
+  const geo = headers.get('x-nf-geo');
+  if (!geo) return null;
+  try {
+    const decoded = JSON.parse(atob(geo)) as { country?: { code?: string } };
+    return decoded.country?.code ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** An amount as typed ("2,000", "¥1500", "7.50", 10) in whole units, or null when out of range. */
+export const donationAmount = (input: unknown, currency: DonationCurrency): number | null => {
+  const rules = DONATION_CURRENCIES[currency];
   const raw =
     typeof input === 'number'
       ? input
       : typeof input === 'string'
-        ? Number(input.replace(/[¥￥,\s]/g, ''))
+        ? Number(input.replace(/[¥￥€$,\s]/g, ''))
         : NaN;
   if (!Number.isFinite(raw)) return null;
-  const yen = Math.round(raw);
-  return yen >= DONATION_MIN && yen <= DONATION_MAX ? yen : null;
+  // yen in whole yen, euro and dollars to the cent
+  const amount = Math.round(raw * rules.minor) / rules.minor;
+  return amount >= rules.min && amount <= rules.max ? amount : null;
 };
 
-export const formatYen = (yen: number) => `¥${yen.toLocaleString('en-US')}`;
+/** Whole units → Stripe's integer amount (¥1,000 → 1000, €10 → 1000). */
+export const toStripeAmount = (amount: number, currency: DonationCurrency) =>
+  Math.round(amount * DONATION_CURRENCIES[currency].minor);
+
+export const formatDonation = (amount: number, currency: DonationCurrency) => {
+  const { symbol, minor } = DONATION_CURRENCIES[currency];
+  const whole = Number.isInteger(amount);
+  return `${symbol}${amount.toLocaleString('en-US', {
+    minimumFractionDigits: minor > 1 && !whole ? 2 : 0,
+    maximumFractionDigits: minor > 1 ? 2 : 0,
+  })}`;
+};
 
 // ---- message (Resend) --------------------------------------------------------------------------
 export const MESSAGE_MAX = 2000;
@@ -55,7 +125,8 @@ export const checkMessage = (body: unknown): MessageCheck => {
   const message = typeof input.message === 'string' ? input.message.trim() : '';
   if (!message || message.length > MESSAGE_MAX) return { ok: false, reason: 'message' };
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  if (email && !looksLikeEmail(email)) return { ok: false, reason: 'email' };
+  // Required since 2026-12-23 (Dries): every message needs an address to answer
+  if (!looksLikeEmail(email)) return { ok: false, reason: 'email' };
   return { ok: true, message, email: email || null };
 };
 

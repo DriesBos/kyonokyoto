@@ -14,7 +14,7 @@ import styles from './SiteModals.module.sass';
 // /about/#donation, #message and #donation-thanks (Stripe Checkout's return) open one on load.
 // Nothing inside renders until a modal opens, so Stripe.js only loads for a donation.
 
-const TITLES: Record<SiteModalId, string> = { donation: 'Donation', message: 'Message' };
+const TITLES: Record<SiteModalId, string> = { donation: 'Donation', message: 'Send a message' };
 
 type Open = { id: SiteModalId; thanks: boolean };
 
@@ -89,10 +89,10 @@ export default function SiteModals() {
           )}
           <p className={styles.meta}>
             {open.id === 'donation' ? (
-              'Payments go through Stripe. We never see your card details.'
+              'Payments are handled through Stripe.'
             ) : (
               <>
-                Sent by email to our team. See <a href={PRIVACY_HREF}>privacy</a>. Or write to{' '}
+                See <a href={PRIVACY_HREF}>privacy</a>, or email{' '}
                 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
               </>
             )}

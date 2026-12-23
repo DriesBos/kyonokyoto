@@ -1,0 +1,28 @@
+// WideCaret.tsx: a caret as wide as the site's lines
+.caret
+  position: absolute
+  top: 0
+  left: 0
+  width: var(--stroke-width)
+  background: currentColor
+  transform-origin: 0 0
+  pointer-events: none
+  opacity: 0
+
+  &[data-on]
+    opacity: 1
+    // on 0.53s, off 0.53s, like a system caret
+    animation: wide-caret-blink 1.06s step-end 0.53s infinite
+
+    @media (prefers-reduced-motion: reduce)
+      animation: none
+
+@keyframes wide-caret-blink
+  0%
+    opacity: 0
+  50%
+    opacity: 1
+
+// the field's own caret is hidden while this one draws it
+:global([data-wide-caret])
+  caret-color: transparent

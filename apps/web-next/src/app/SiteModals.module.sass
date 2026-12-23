@@ -3,7 +3,7 @@
 // Donation + message modals (Dries 2026-12-22): blocky, the page background, a 2px line,
 // centred; on phones docked to the bottom. Message input = design B (rectangle + joined bar).
 .dialog
-  width: min(30rem, calc(100vw - 2rem))
+  width: min(26rem, calc(100vw - 2rem))
   max-width: none
   max-height: calc(100svh - 2rem)
   margin: auto
@@ -47,14 +47,18 @@
     opacity: 0
 
 .panel
-  padding: 0.75rem
+  // roomier (Dries 2026-12-23)
+  padding: 1.5rem
+
+  @media (max-width: $mobile-breakpoint)
+    padding: 1.25rem 1rem
 
 .head
   display: flex
   justify-content: space-between
   align-items: flex-start
   gap: 1rem
-  margin-bottom: 1.25rem
+  margin-bottom: 2rem
 
 .title
   margin: 0
@@ -91,15 +95,18 @@
   display: grid
 
 .lead
-  margin: 0 0 1.25rem
+  margin: 0 0 2rem
 
+// both modals: a quiet caption tucked under the form, right-aligned (Dries 2026-12-23)
 .meta
-  margin: 0.9rem 0 0
+  margin: 0.5rem 0 0
+  text-align: right
+  opacity: 0.6
   font-size: var(--type-step--1)
   line-height: 1.35
 
 .error
-  margin: 0.75rem 0 0
+  margin: 1rem 0 0
   font-size: var(--type-step--1)
 
 // ---- message --------------------------------------------------------------------------------
@@ -126,10 +133,6 @@
 
   &:focus
     outline: none
-
-.rect:focus-within
-  outline: var(--stroke-width) solid var(--stroke)
-  outline-offset: calc(var(--stroke-width) * -2)
 
 .count
   position: absolute
@@ -162,9 +165,9 @@
     color: inherit
     opacity: 0.5
 
+  // the caret is the focus sign; no thicker line (Dries 2026-12-23)
   &:focus
     outline: none
-    box-shadow: inset 0 0 0 var(--stroke-width) var(--stroke)
 
 .submit
   padding: 0.6rem 1rem
@@ -209,18 +212,44 @@
   opacity: 0
 
 // ---- donation -------------------------------------------------------------------------------
-.amounts
-  display: grid
-  grid-template-columns: repeat(4, minmax(0, 1fr))
-  gap: 0.5rem
+// ¥ € $ switch (Dries 2026-12-23): preset from the visitor's country, above the amounts, left
+.currencies
+  display: flex
+  justify-content: flex-start
+  gap: 0.25rem
+  margin: 0 0 1.5rem
 
-  @media (max-width: $mobile-breakpoint)
-    grid-template-columns: repeat(2, minmax(0, 1fr))
+.currency
+  min-width: 24px
+  min-height: 24px
+  padding: 0 0.35rem
+  border: 0
+  border-radius: 0
+  background: none
+  color: inherit
+  font: inherit
+  line-height: 1
+  cursor: pointer
+
+  &[aria-pressed='true']
+    background: var(--stroke)
+    color: var(--color-background)
+
+  &:focus-visible
+    outline: 2px solid currentColor
+    outline-offset: 2px
+
+// amounts pick like the ¥ € $ switch: as wide as the label, no line, filled when chosen
+// (Dries 2026-12-23)
+.amounts
+  display: flex
+  flex-wrap: wrap
+  gap: 0.75rem 0.5rem
 
 .amount
-  padding: 0.35rem 0.3rem 0.25rem 0
+  min-height: 24px
+  padding: 0.2rem 0.35rem
   border: 0
-  border-top: var(--stroke-width) solid var(--stroke)
   border-radius: 0
   background: none
   color: inherit
@@ -230,7 +259,6 @@
   cursor: pointer
 
   &[aria-pressed='true']
-    padding-left: 0.3rem
     background: var(--stroke)
     color: var(--color-background)
 
@@ -242,7 +270,7 @@
   display: flex
   gap: 0.4rem
   align-items: baseline
-  margin-top: 0.75rem
+  margin-top: 1.5rem
   border-bottom: var(--stroke-width) solid var(--stroke)
 
   input
@@ -263,8 +291,8 @@
 
 .pay
   display: grid
-  gap: 0.5rem
-  margin-top: 1.25rem
+  gap: 0.75rem
+  margin-top: 2rem
 
   &[data-disabled]
     opacity: 0.5
@@ -284,17 +312,11 @@
   padding: 0 0.75rem
   border: var(--stroke-width) solid var(--stroke)
   border-radius: 0
-  background: none
-  color: inherit
+  // filled green, like a picked amount (Dries 2026-12-23)
+  background: var(--stroke)
+  color: var(--color-background)
   font: inherit
   cursor: pointer
-
-  svg
-    width: 28px
-    height: 10px
-    fill: none
-    stroke: currentColor
-    stroke-width: var(--stroke-width)
 
   &:disabled
     cursor: default

@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MESSAGE_MAX, checkMessage } from '@/lib/siteModals';
+import { WideCaret } from './WideCaret';
 import styles from './SiteModals.module.sass';
 
 // Message modal body (Dries 2026-12-22, design B): a green rectangle for the message, joined to a
-// bar with the optional email and a filled submit. Posts to /api/message/, which emails the team
+// bar with the email (required) and a filled submit. Posts to /api/message/, which emails the team
 // through Resend. Like the newsletter field, a bad email or a failed send blinks the box; a failed
 // send also says so, since a long message is worth not losing.
 
@@ -94,6 +95,7 @@ export default function MessageForm({ onSent }: { onSent: () => void }) {
                 if (status === 'error') setStatus('idle');
               }}
             />
+            <WideCaret field={messageRef} />
             <span className={styles.count} aria-hidden="true">
               {message.length} / {MESSAGE_MAX}
             </span>
@@ -108,13 +110,15 @@ export default function MessageForm({ onSent }: { onSent: () => void }) {
           name="email"
           inputMode="email"
           autoComplete="email"
-          aria-label="Email (optional, for a reply)"
-          placeholder="email (optional)"
+          aria-label="Email, for a reply"
+          placeholder="email"
+          required
           maxLength={320}
           value={email}
           readOnly={done}
           onChange={(event) => setEmail(event.target.value)}
         />
+        <WideCaret field={emailRef} />
         <button className={styles.submit} type="submit" disabled={status === 'sending' || done}>
           {status === 'sending' ? 'sending' : 'submit'}
         </button>

@@ -2,22 +2,25 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  DONATION_CURRENCY,
-  DONATION_DEFAULT,
-  DONATION_MAX,
-  DONATION_MIN,
-  DONATION_PRESETS,
-  donationYen,
-  formatYen,
+  DONATION_CURRENCIES,
+  DONATION_CURRENCY_ORDER,
+  donationAmount,
+  formatDonation,
+  isDonationCurrency,
+  toStripeAmount,
+  type DonationCurrency,
 } from '@/lib/siteModals';
 import { loadStripe, type StripeElements, type StripeExpressCheckout } from '@/lib/stripeJs';
+import { ArrowLong } from './SiteFooter';
+import { WideCaret } from './WideCaret';
 import styles from './SiteModals.module.sass';
 
-// Donation modal body (Dries 2026-12-22), the Komorebi Reader flow: pick ¥500 / ¥1,000 / ¥3,000
-// or another amount, then Apple Pay or Google Pay (Stripe Express Checkout, deferred
+// Donation modal body (Dries 2026-12-22), the Komorebi Reader flow: pick one of three amounts or
+// another amount in yen, euro or dollars (by country, with a ¥ € $ switch; 2026-12-23), then
+// Apple Pay or Google Pay (Stripe Express Checkout, deferred
 // PaymentIntent) or "pay by card" (Stripe's hosted Checkout, back to #donation-thanks).
 
-type Choice = (typeof DONATION_PRESETS)[number] | 'other';
+type Choice = number | 'other';
 type Wallets = 'loading' | 'ready' | 'none';
 
 const post = async <T,>(body: unknown) => {
@@ -30,7 +33,9 @@ const post = async <T,>(body: unknown) => {
 };
 
 export default function DonationForm({ thanks: initialThanks }: { thanks: boolean }) {
-  const [choice, setChoice] = useState<Choice>(DONATION_DEFAULT);
+  // yen until the country lookup answers (most visitors are in Japan)
+  const [currency, setCurrency] = useState<DonationCurrency>('jpy');
+  const [choice, setChoice] = useState<Choice>(DONATION_CURRENCIES.jpy.default);
   const [other, setOther] = useState('');
   // undefined while loading; null when Stripe isn't configured
   const [publishableKey, setPublishableKey] = useState<string | null | undefined>(undefined);
@@ -42,22 +47,38 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
   const walletRef = useRef<HTMLDivElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
   const elementsRef = useRef<StripeElements | null>(null);
-  const yen = choice === 'other' ? donationYen(other) : choice;
-  const yenRef = useRef<number | null>(yen);
+  const rules = DONATION_CURRENCIES[currency];
+  const amount = choice === 'other' ? donationAmount(other, currency) : choice;
+  const amountRef = useRef<number | null>(amount);
+  const currencyRef = useRef<DonationCurrency>(currency);
+  // a currency the visitor picked wins over the country lookup, however late it answers
+  const pickedRef = useRef(false);
+  const rangeError = `Choose an amount from ${formatDonation(rules.min, currency)} to ${formatDonation(rules.max, currency)}.`;
 
-  // keep the wallet sheet's amount in step with the choice
+  // keep the wallet sheet's amount and currency in step with the choice
   useEffect(() => {
-    yenRef.current = yen;
-    if (yen) elementsRef.current?.update({ amount: yen });
-  }, [yen]);
+    amountRef.current = amount;
+    currencyRef.current = currency;
+    if (amount) elementsRef.current?.update({ amount: toStripeAmount(amount, currency), currency });
+  }, [amount, currency]);
+
+  const pickCurrency = (next: DonationCurrency) => {
+    setCurrency(next);
+    // round amounts differ per currency, so start again from that currency's default
+    setChoice(DONATION_CURRENCIES[next].default);
+    setOther('');
+    setError(null);
+  };
 
   useEffect(() => {
     if (thanks) return;
     let cancelled = false;
     fetch('/api/donation/')
       .then((response) => response.json())
-      .then((data: { publishableKey?: string | null }) => {
-        if (!cancelled) setPublishableKey(data.publishableKey ?? null);
+      .then((data: { publishableKey?: string | null; currency?: unknown }) => {
+        if (cancelled) return;
+        setPublishableKey(data.publishableKey ?? null);
+        if (isDonationCurrency(data.currency) && !pickedRef.current) pickCurrency(data.currency);
       })
       .catch(() => !cancelled && setPublishableKey(null));
     return () => {
@@ -75,8 +96,11 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
         if (cancelled || !target) return;
         const elements = stripe.elements({
           mode: 'payment',
-          amount: yenRef.current ?? DONATION_DEFAULT,
-          currency: DONATION_CURRENCY,
+          amount: toStripeAmount(
+            amountRef.current ?? DONATION_CURRENCIES[currencyRef.current].default,
+            currencyRef.current,
+          ),
+          currency: currencyRef.current,
           // must match the PaymentIntent the server creates (lib/stripeServer.ts)
           allowedPaymentMethodTypes: ['card'],
         });
@@ -102,12 +126,11 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
         });
         express.on('confirm', (event) => {
           void (async () => {
-            const amount = yenRef.current;
+            const amount = amountRef.current;
+            const currency = currencyRef.current;
             if (!amount) {
               event.paymentFailed?.({ reason: 'fail' });
-              setError(
-                `Choose an amount from ${formatYen(DONATION_MIN)} to ${formatYen(DONATION_MAX)}.`,
-              );
+              setError('Choose an amount first.');
               return;
             }
             setError(null);
@@ -119,6 +142,7 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
             }
             const { clientSecret } = await post<{ clientSecret?: string }>({
               amount,
+              currency,
               method: 'wallet',
             });
             if (!clientSecret) {
@@ -153,15 +177,16 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
   }, [publishableKey, thanks]);
 
   const payByCard = async () => {
-    if (!yen) {
-      setError(`Choose an amount from ${formatYen(DONATION_MIN)} to ${formatYen(DONATION_MAX)}.`);
+    if (!amount) {
+      setError(rangeError);
       otherRef.current?.focus({ preventScroll: true });
       return;
     }
     setError(null);
     setRedirecting(true);
     const { url } = await post<{ url?: string }>({
-      amount: yen,
+      amount,
+      currency,
       method: 'card',
       path: window.location.pathname,
     });
@@ -184,11 +209,27 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
   return (
     <div className={styles.body}>
       <p className={styles.lead}>
-        Kyō no Kyōto is free and ad-free. A one-time gift keeps the bots running and the listings
-        fresh.
+        Kyō no Kyōto is free and ad-free. Your gift will help maintain the site.
       </p>
+      <div className={styles.currencies} role="group" aria-label="Currency">
+        {DONATION_CURRENCY_ORDER.map((option) => (
+          <button
+            key={option}
+            className={styles.currency}
+            type="button"
+            aria-pressed={option === currency}
+            aria-label={option.toUpperCase()}
+            onClick={() => {
+              pickedRef.current = true;
+              if (option !== currency) pickCurrency(option);
+            }}
+          >
+            {DONATION_CURRENCIES[option].symbol}
+          </button>
+        ))}
+      </div>
       <div className={styles.amounts} role="group" aria-label="Amount">
-        {[...DONATION_PRESETS, 'other' as const].map((option) => (
+        {[...rules.presets, 'other' as const].map((option) => (
           <button
             key={option}
             className={styles.amount}
@@ -200,30 +241,31 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
               if (option === 'other') window.setTimeout(() => otherRef.current?.focus(), 0);
             }}
           >
-            {option === 'other' ? 'other' : formatYen(option)}
+            {option === 'other' ? 'other' : formatDonation(option, currency)}
           </button>
         ))}
       </div>
       {choice === 'other' && (
         <label className={styles.other}>
-          <span aria-hidden="true">¥</span>
+          <span aria-hidden="true">{rules.symbol}</span>
           <input
             ref={otherRef}
-            inputMode="numeric"
+            inputMode={rules.minor > 1 ? 'decimal' : 'numeric'}
             value={other}
-            placeholder="2,000"
-            aria-label={`Amount in yen, ${formatYen(DONATION_MIN)} to ${formatYen(DONATION_MAX)}`}
+            placeholder={currency === 'jpy' ? '2,000' : '15'}
+            aria-label={`Amount in ${currency.toUpperCase()}, ${formatDonation(rules.min, currency)} to ${formatDonation(rules.max, currency)}`}
             onChange={(event) => {
               setOther(event.target.value);
               setError(null);
             }}
           />
+          <WideCaret field={otherRef} />
         </label>
       )}
       {publishableKey === null ? (
         <p className={styles.error}>Donations aren&rsquo;t set up yet.</p>
       ) : (
-        <div className={styles.pay} data-disabled={!yen || undefined}>
+        <div className={styles.pay} data-disabled={!amount || undefined}>
           <div
             ref={walletRef}
             className={styles.wallet}
@@ -236,10 +278,15 @@ export default function DonationForm({ thanks: initialThanks }: { thanks: boolea
             disabled={redirecting || publishableKey === undefined}
             onClick={payByCard}
           >
-            <span>{redirecting ? 'opening Stripe' : 'pay by card'}</span>
-            <svg viewBox="0 0 28 10" aria-hidden="true">
-              <path d="M0 5h26M21 1l4 4-4 4" />
-            </svg>
+            {/* Stripe's page also offers Apple Pay and Google Pay, so not "pay by card" (2026-12-23) */}
+            <span>
+              {redirecting
+                ? 'Opening Stripe'
+                : amount
+                  ? `Donate ${formatDonation(amount, currency)}`
+                  : 'Donate'}
+            </span>
+            <ArrowLong direction="right" />
           </button>
         </div>
       )}

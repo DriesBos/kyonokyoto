@@ -146,6 +146,13 @@
   clip-path: inset(-1px -1px 0 -1px)
   transition: transform var(--press-release), clip-path var(--press-release)
 
+// Same arrow lying right (donation button), as tall as the modal's 14px close icon (Dries 2026-12-23)
+.arrowRight
+  display: block
+  width: 28px
+  height: 14px
+  flex: none
+
 // Hover makes the scroll-up arrow --press-depth shorter; release or leave springs it back.
 @media (hover: hover) and (prefers-reduced-motion: no-preference)
   .scrollTop:hover:not([data-released]) .arrow
