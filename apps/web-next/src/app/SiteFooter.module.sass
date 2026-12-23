@@ -145,7 +145,8 @@
   z-index: 1
   display: block
   flex: 0 0 auto
-  width: 1.5rem
+  // px, not rem: the head is drawn at a fixed 24px (ArrowLong) and the root size is fluid
+  width: 24px
   min-height: 3rem
   margin: 0
   padding: 0
@@ -170,7 +171,7 @@
   position: absolute
   inset: 0
   display: block
-  width: 1.5rem
+  width: 24px
   height: 100%
   overflow: visible
   // Spring shared with the top lines: clipping the shaft's end and moving the whole arrow down
@@ -208,8 +209,9 @@
     column-gap: 1.5rem
     align-items: end
 
+  // .end .note matches the desktop rule's weight, which would otherwise keep it a flex row
   .half,
-  .note
+  .end .note
     display: contents
 
   .slogan

@@ -25,18 +25,18 @@ export function ArrowLong({ direction = 'up' }: { direction?: 'up' | 'right' }) 
       </svg>
     );
   }
-  // Same geometry as the right arrow at 0.96px per unit (24px wide): head paths, then a
+  // Same geometry as the right arrow at 0.96px per unit (24px wide; no nested <svg>, which
+  // clipped the head's right tip on iOS): head path, then a
   // 1.92px shaft from just under the tip to well past the bottom (clipped by .arrow).
   return (
     <svg className={styles.arrow} fill="none" aria-hidden="true">
-      <svg width="24" height="13" viewBox="0 0 25 13.5" overflow="visible">
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M11.5028 3.82202L1.9113 13.4239L0.500055 12.0109L11.0888 1.40902L11.0875 1.40756L12.4932 5.34058e-05L12.4948 0.00201797L12.4956 5.34058e-05L13.9068 1.41309L13.9068 1.41502L24.4888 12.0108L23.0831 13.4183L13.4988 3.82202Z"
-          fill="currentColor"
-        />
-      </svg>
+      <path
+        transform="scale(0.96)"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M11.5028 3.82202L1.9113 13.4239L0.500055 12.0109L11.0888 1.40902L11.0875 1.40756L12.4932 5.34058e-05L12.4948 0.00201797L12.4956 5.34058e-05L13.9068 1.41309L13.9068 1.41502L24.4888 12.0108L23.0831 13.4183L13.4988 3.82202Z"
+        fill="currentColor"
+      />
       <rect x="11.042" y="2" width="1.916" height="100%" fill="currentColor" />
     </svg>
   );
