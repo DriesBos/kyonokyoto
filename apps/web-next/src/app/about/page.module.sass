@@ -1,6 +1,10 @@
 // About page: logo, a narrow text column, the compact footer.
+// Under a notch / Dynamic Island iOS 26 blurs a strip somewhat taller than the status bar
+// (system edge effect), so the header clears the inset by another 1.25rem there (Dries
+// 2026-12-23: logo and back link looked faded). The min() keeps it 0.5rem with no inset.
 .header
-  padding: max(0.5rem, env(safe-area-inset-top)) 0 0.5rem
+  --header-top: max(0.5rem, calc(env(safe-area-inset-top) + min(1.25rem, env(safe-area-inset-top))))
+  padding: var(--header-top) 0 0.5rem
 
 // /about/ puts the back link in the header row, right-aligned (/privacy/ has none there)
 .headerRow
@@ -13,7 +17,7 @@
   // patch so boxes and text pass under it cleanly
   .back
     position: fixed
-    top: max(0.5rem, env(safe-area-inset-top))
+    top: var(--header-top)
     right: max(var(--page-padding-x), env(safe-area-inset-right))
     z-index: 10
     margin: 0
@@ -101,7 +105,7 @@
   margin-bottom: 1.5rem
   color: inherit
   text-decoration: none
-  font-size: var(--type-meta-size)
+  font-size: var(--type-body-size)
   text-transform: lowercase
 
   svg
@@ -218,6 +222,10 @@
     height: 14rem
     margin-bottom: 2rem
 
+  .hero .boxField[data-page='aboutBelow']
+    display: block
+    margin: 2rem 0 0
+
   .slot
     --col: var(--small-col)
     --row: var(--small-row)
@@ -265,6 +273,10 @@
   font-size: var(--type-step-5)
   font-weight: 400
   line-height: 1.12
+
+// the About phone band under the text; hidden on wider layouts
+.boxField[data-page='aboutBelow']
+  display: none
 
 .boxField[data-page='privacy']
   --rows: 10

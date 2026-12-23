@@ -124,18 +124,34 @@ export const privacyBoxLabels = [
   'Ask us',
 ];
 
+// About on phones (Dries 2026-12-23): a second band of boxes under the text, only shown there
+// (the wide and medium grids are unused: the band is hidden above 560px).
+export const aboutBelowBoxGrids = {
+  wide: { cols: 2, rows: 3, count: 5 },
+  medium: { cols: 2, rows: 3, count: 5 },
+  small: { cols: 2, rows: 3, count: 5 },
+} as const;
+
 export const staticPageBoxes = {
   about: { grids: aboutBoxGrids, labels: aboutBoxLabels },
+  aboutBelow: {
+    grids: aboutBelowBoxGrids,
+    labels: [...aboutBoxLabels.slice(9), ...aboutBoxLabels.slice(0, 9)],
+  },
   privacy: { grids: privacyBoxGrids, labels: privacyBoxLabels },
 } as const;
 
 export type StaticPageBoxes = keyof typeof staticPageBoxes;
 
-export function aboutBoxLayout(labels: string[], seed: string, page: StaticPageBoxes = 'about') {
+export function aboutBoxLayout(
+  labels: readonly string[],
+  seed: string,
+  page: StaticPageBoxes = 'about',
+) {
   return clusterLayout(labels, seed, staticPageBoxes[page].grids);
 }
 
-function clusterLayout(labels: string[], seed: string, grids: ClusterGrids) {
+function clusterLayout(labels: readonly string[], seed: string, grids: ClusterGrids) {
   const random = seededRandom(seed);
   const round = (value: number) => Number(value.toFixed(3));
   const boxes = Array.from({ length: grids.wide.count }, (_, index): ClusterBox => ({

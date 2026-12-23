@@ -1,4 +1,5 @@
 import type { AppLocale } from './i18n.ts';
+import { RETURN_PLACE_ATTRIBUTE, takeReturnPlace } from './returnPlace.ts';
 
 // The language switch is a client navigation to the other locale's (prefetched) page. This hands
 // the reader's place over to that page: landing dismissed or not, map open, filters, and the event
@@ -45,24 +46,40 @@ const anchorCard = () => {
   return null;
 };
 
-export function setLocaleHandoff(
-  state: Omit<LocaleHandoff, 'landingHidden' | 'anchorId' | 'anchorTop' | 'scrollTop'>,
-) {
+export type PlaceState = Omit<
+  LocaleHandoff,
+  'landingHidden' | 'anchorId' | 'anchorTop' | 'scrollTop'
+>;
+
+// The reader's place on the current page: also saved when leaving it, for a return
+// (lib/returnPlace.ts).
+export function capturePlace(state: PlaceState): LocaleHandoff {
   const root = eventsScrollRoot();
   const anchor = anchorCard();
-  pending = {
+  return {
     ...state,
     landingHidden: !document.documentElement.hasAttribute('data-blocks-landing-active'),
     anchorId: anchor?.id ?? null,
     anchorTop: anchor?.top ?? 0,
     scrollTop: root ? root.scrollTop : window.scrollY,
-    at: Date.now(),
   };
 }
 
+export function setLocaleHandoff(state: PlaceState) {
+  pending = { ...capturePlace(state), at: Date.now() };
+}
+
 // Read by each part of the new page as it mounts; null unless a switch to this locale is pending.
+// A client navigation back to a page hands over its saved place the same way (lib/returnPlace);
+// the first part that mounts picks it up. Full page loads go through bootReturnPlace instead,
+// since hydration has to match the served HTML.
 export function readLocaleHandoff(locale: AppLocale): LocaleHandoff | null {
-  if (typeof window === 'undefined' || !pending) return null;
+  if (typeof window === 'undefined') return null;
+  if (!pending && !document.documentElement.hasAttribute(RETURN_PLACE_ATTRIBUTE)) {
+    const place = takeReturnPlace(window.location.pathname);
+    if (place) pending = { ...place, at: Date.now() };
+  }
+  if (!pending) return null;
   if (pending.locale !== locale || Date.now() - pending.at > maxAgeMs) return null;
   return pending;
 }

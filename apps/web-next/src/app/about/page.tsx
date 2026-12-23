@@ -44,6 +44,7 @@ export default function AboutPage() {
             .
           </p>
         </div>
+        <AboutBoxField page="aboutBelow" />
       </main>
       <SiteFooter cityLabel="Kyōtō" locale="en" />
     </>

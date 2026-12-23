@@ -26,11 +26,12 @@ test('production footer keeps V1 content without the ruled background', async ()
   assert.doesNotMatch(blocksStyles, /padding-top: 10vmin/);
   assert.match(footer, /className\?: string/);
   assert.match(footer, /compact\?: boolean/);
-  // Dries 2026-12-21: links left (double gap after about and newsletter), slogan + credit from 50%
+  // Dries 2026-12-23: links on three rows (about / instagram, newsletter / donation, feedback,
+  // privacy); credit from 50%, then the slogan
   assert.match(
     footer,
-    /about[\s\S]*wideGap[\s\S]*instagram[\s\S]*newsletter[\s\S]*wideGap[\s\S]*privacy/,
+    /styles\.row[\s\S]*about[\s\S]*styles\.row[\s\S]*instagram[\s\S]*newsletter[\s\S]*styles\.row[\s\S]*donation[\s\S]*feedback[\s\S]*privacy/,
   );
-  assert.match(footer, /enjoyCulture\(cityLabel\)\}\.[\s\S]*siteBy/);
+  assert.match(footer, /siteBy[\s\S]*enjoyCulture\(cityLabel\)\}\./);
   assert.match(styles, /\&\[data-compact\][\s\S]*height: auto[\s\S]*position: static/);
 });

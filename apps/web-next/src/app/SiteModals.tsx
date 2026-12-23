@@ -8,7 +8,7 @@ import MessageForm from './MessageForm';
 import styles from './SiteModals.module.sass';
 
 // Donation and message modals (Dries 2026-12-22): centred, blocky, the page background, a title
-// and a close cross; on phones they sit at the bottom. One native <dialog> (focus trap, Escape,
+// and a close cross, centred on every screen. One native <dialog> (focus trap, Escape,
 // top layer) mounted by the footer, so every page with a footer can open them. Any element with
 // data-site-modal="donation|message" opens one (the about text, the footer links), and
 // /about/#donation, #message and #donation-thanks (Stripe Checkout's return) open one on load.
@@ -42,8 +42,37 @@ export default function SiteModals() {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // focus the box itself, not the close cross: iOS showed the cross's keyboard outline on
+      // every open (Dries 2026-12-23). Tab still reaches the cross first.
+      dialog.focus({ preventScroll: true });
+    }
     if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // Centred on every screen (Dries 2026-12-23). On phones the keyboard covers the bottom of the
+  // page without resizing it, so while open the box is centred in what stays visible.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const view = window.visualViewport;
+    if (!open || !dialog || !view) return;
+    const fit = () => {
+      const below = window.innerHeight - view.offsetTop - view.height;
+      dialog.style.setProperty('--view-top', `${Math.max(0, view.offsetTop)}px`);
+      dialog.style.setProperty('--view-bottom', `${Math.max(0, below)}px`);
+      dialog.style.setProperty('--view-height', `${view.height}px`);
+    };
+    fit();
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    return () => {
+      view.removeEventListener('resize', fit);
+      view.removeEventListener('scroll', fit);
+      for (const name of ['--view-top', '--view-bottom', '--view-height']) {
+        dialog.style.removeProperty(name);
+      }
+    };
   }, [open]);
 
   const close = useCallback(() => setOpen(null), []);
@@ -64,6 +93,7 @@ export default function SiteModals() {
       ref={dialogRef}
       className={styles.dialog}
       aria-labelledby="site-modal-title"
+      tabIndex={-1}
       onClose={onClosed}
       // a click on the backdrop (the dialog box itself, outside its content) closes it
       onClick={(event) => {

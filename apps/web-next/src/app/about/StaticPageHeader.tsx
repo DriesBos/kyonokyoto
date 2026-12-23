@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BackLink from '@/app/BackLink';
 import Wordmark from '@/app/header/Wordmark';
 import { routePathFor } from '@/lib/routeState';
 import styles from './page.module.sass';
@@ -12,12 +13,13 @@ export default function StaticPageHeader() {
       <Link className={styles.logo} href={home} aria-label="Kyō-no-Kyōto home">
         <Wordmark label="Kyō-no-Kyōto" />
       </Link>
-      <Link className={styles.back} href={home}>
+      {/* back to where the reader was, or to Kyoto when the page was opened directly */}
+      <BackLink className={styles.back} href={home} toLatest>
         <svg viewBox="0 0 48 16" aria-hidden="true" focusable="false">
           <path d="M47 8H2M9 1L2 8l7 7" />
         </svg>
         <span>back</span>
-      </Link>
+      </BackLink>
     </header>
   );
 }

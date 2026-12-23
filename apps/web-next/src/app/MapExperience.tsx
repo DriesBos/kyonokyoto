@@ -20,6 +20,7 @@ import { preconnect } from 'react-dom';
 import { MAP_CLOSED_EVENT, warmGoogleMaps } from '@/lib/googleMapsLoader';
 import { uiText } from '@/lib/i18n';
 import { readLocaleHandoff } from '@/lib/localeHandoff';
+import { bootReturnPlace } from '@/lib/returnPlace';
 import type { GoogleMapCanvasProps } from './GoogleMapCanvas';
 import styles from './MapExperience.module.sass';
 
@@ -125,6 +126,15 @@ export default function MapExperience({
   // Once opened, the map canvas stays in the DOM (collapsed while closed), so reopening reuses the
   // same google.maps.Map: no new billed map load, no tile reload. mapMounted only drives layout.
   const [mapCreated, setMapCreated] = useState(initialOpen);
+  // a full page load back to this page reopens the map if it was open (lib/returnPlace)
+  useLayoutEffect(() => {
+    const place = bootReturnPlace();
+    if (!place || place.mapOpen === initialOpen) return;
+    setMapOpen(place.mapOpen);
+    setMapMounted(place.mapOpen);
+    setMapVisible(place.mapOpen);
+    setMapCreated((created) => created || place.mapOpen);
+  }, []);
   // set by the first toggle: the list only fades after a layout switch, never on page load
   const [mapToggled, setMapToggled] = useState(false);
   // The list takes its final width in one step (behind a short fade) and the map slides over it

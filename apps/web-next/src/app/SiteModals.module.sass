@@ -1,11 +1,13 @@
 @use '@/styles/variables' as *
 
 // Donation + message modals (Dries 2026-12-22): blocky, the page background, a 2px line,
-// centred; on phones docked to the bottom. Message input = design B (rectangle + joined bar).
+// centred on every screen (phones too since 2026-12-23), within the part the keyboard leaves. Message input = design B (rectangle + joined bar).
 .dialog
   width: min(26rem, calc(100vw - 2rem))
   max-width: none
-  max-height: calc(100svh - 2rem)
+  // --view-*: the visible part of the page (SiteModals.tsx, set while open)
+  inset: var(--view-top, 0px) 0 var(--view-bottom, 0px)
+  max-height: calc(var(--view-height, 100svh) - 2rem)
   margin: auto
   padding: 0
   overflow: auto
@@ -25,10 +27,12 @@
     text-decoration: underline
     text-underline-offset: 0.18em
 
+  &:focus
+    outline: none
+
   @media (max-width: $mobile-breakpoint)
     width: calc(100vw - 1rem)
-    max-height: calc(100svh - 1rem)
-    margin-bottom: max(0.5rem, env(safe-area-inset-bottom))
+    max-height: calc(var(--view-height, 100svh) - 1rem)
 
   @media (prefers-reduced-motion: no-preference)
     &[open]

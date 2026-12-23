@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,6 +27,7 @@ import { landingMediaDeliveryUrl } from '@/lib/mediaDelivery';
 import { EXPAND_EVENT_CARD_EVENT } from '../ExpandableGrid';
 import { BoxEdge, BoxSides } from './BoxFrame';
 import { readLocaleHandoff } from '@/lib/localeHandoff';
+import { RETURN_PLACE_ATTRIBUTE, bootReturnPlace } from '@/lib/returnPlace';
 import styles from './page.module.sass';
 
 // stable default, so the visit effect doesn't re-run on every render
@@ -122,7 +124,12 @@ export default function BlocksLanding({
   const [cycleVersion, setCycleVersion] = useState(0);
   const [exiting, setExiting] = useState(false);
   // after a language switch the landing stays dismissed if it was (lib/localeHandoff)
+  // ...and so does coming back to the page (lib/returnPlace): client navigations hand it over like
+  // a language switch, full page loads apply it right after hydration (CSS hides it until then)
   const [hidden, setHidden] = useState(() => readLocaleHandoff(locale)?.landingHidden ?? false);
+  useLayoutEffect(() => {
+    if (bootReturnPlace()?.landingHidden) setHidden(true);
+  }, []);
   const [hoverPaused, setHoverPaused] = useState(false);
   // ids in the order their images finished decoding
   const [loadedOrder, setLoadedOrder] = useState<string[]>([]);
@@ -358,6 +365,7 @@ export default function BlocksLanding({
   useEffect(() => {
     if (hidden) {
       document.documentElement.removeAttribute('data-blocks-landing-active');
+      document.documentElement.removeAttribute(RETURN_PLACE_ATTRIBUTE);
       const eventId = pendingScrollId.current;
       pendingScrollId.current = null;
       if (eventId) {
@@ -468,6 +476,7 @@ export default function BlocksLanding({
     <section
       ref={rootRef}
       className={styles.landing}
+      data-blocks-landing
       data-exiting={exiting || undefined}
       data-boxes-raised={boxesRaised || undefined}
       data-intro-done={introDone || undefined}

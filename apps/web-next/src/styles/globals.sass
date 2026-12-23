@@ -82,7 +82,27 @@ html[data-blocks-landing-active],
 html[data-blocks-landing-active] body
   overflow: hidden
 
+// a return to the page (lib/returnPlace): the landing stays hidden until hydration hides it
+html[data-return-place] [data-blocks-landing]
+  display: none
+
 img,
 video
   max-width: 100%
   display: block
+
+// Touch screens (Dries 2026-12-23): no focus outlines. iOS shows :focus-visible rings after a tap
+// or when focus moves in code (a modal opening, focus going back to its link on close). Devices
+// with a mouse or trackpad keep them for keyboard users.
+@media (hover: none) and (pointer: coarse)
+  :focus-visible
+    outline: none !important
+
+// iOS zooms into a focused field whose text is under 16px, and phones use a 14px root. On touch
+// screens every text field gets at least 16px text, so no zoom; pinch zoom still works
+// (Dries 2026-12-23). !important beats the module classes that set font: inherit.
+@media (any-pointer: coarse)
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']),
+  textarea,
+  select
+    font-size: max(16px, 1em) !important

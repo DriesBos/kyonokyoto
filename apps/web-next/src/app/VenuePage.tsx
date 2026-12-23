@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import BackLink from '@/app/BackLink';
 import { notFound } from 'next/navigation';
 import styles from '@/app/blocks/page.module.sass';
 import { EventCardActions } from '@/app/EventCardDetail';
@@ -97,12 +97,12 @@ export default async function VenuePage({
       >
         <main className={styles.main} id="events" tabIndex={-1} data-main-content data-venue-page>
           <header className={venueStyles.intro}>
-            <Link className={venueStyles.back} href={cityPath} prefetch={false}>
+            <BackLink className={venueStyles.back} href={cityPath} prefetch={false}>
               <svg viewBox="0 0 48 16" aria-hidden="true" focusable="false">
                 <path d="M47 8H2M9 1L2 8l7 7" />
               </svg>
               <span>{locale === 'ja' ? '戻る' : 'back'}</span>
-            </Link>
+            </BackLink>
             <h1 className={venueStyles.title}>{venue.name}</h1>
             <p className={venueStyles.description}>{venue.description || placeholderDescription}</p>
             <EventCardActions

@@ -44,8 +44,33 @@
   min-width: 0
 
 .end
+  // Full content height, so the arrow can run from the first links row to the bottom line.
+  align-self: stretch
+  container-type: inline-size
+
+  // Dries 2026-12-23: credit at 50%, slogan from 75% of the footer, both on the bottom line.
+  // When the slogan would run into the arrow (narrow desktop/tablet), they stack at 50%.
+  .note
+    display: flex
+    flex: 1 1 auto
+    align-self: flex-end
+    align-items: flex-end
+
+  .credit
+    flex: 0 0 50cqw
+
+  @container (max-width: 30rem)
+    .note
+      flex-direction: column
+      align-items: flex-start
+      row-gap: 0.75rem
+
+    .credit
+      flex: 0 0 auto
+
   // The scroll-up arrow stays at the right edge.
   .scrollTop
+    align-self: stretch
     margin-left: auto
 
 .links,
@@ -56,16 +81,19 @@
   font-size: var(--type-step-0)
   line-height: 1
 
-// about [2 gaps] instagram [gap] newsletter [2 gaps] privacy
+// Three rows (Dries 2026-12-23): about / instagram, newsletter / donation, feedback, privacy
 .links
+  display: flex
+  flex-direction: column
+  align-items: flex-start
+  row-gap: 0.75rem
+
+.row
   display: flex
   flex-wrap: wrap
   column-gap: var(--control-gap)
   row-gap: 0.75rem
   white-space: nowrap
-
-  .wideGap
-    margin-left: var(--control-gap)
 
 .note
   white-space: nowrap
@@ -84,7 +112,8 @@
 // Same top line as the header nav buttons (GeneralButton .content): the label sits 4px under
 // a var(--stroke-width) line that runs 1px past it each side.
 .note a,
-.links > a
+.links > a,
+.row > a
   position: relative
   display: inline-block
   padding: calc(var(--footer-stroke) + 4px) 1px 0
@@ -112,12 +141,12 @@
     outline-offset: 2px
 
 .scrollTop
+  position: relative
   z-index: 1
-  display: grid
+  display: block
   flex: 0 0 auto
-  place-items: end center
   width: 1.5rem
-  height: 3rem
+  min-height: 3rem
   margin: 0
   padding: 0
   border: 0
@@ -136,10 +165,13 @@
     outline: var(--footer-stroke) solid currentColor
     outline-offset: 2px
 
+// The head is fixed and the shaft fills the box (ArrowLong), so the height can follow the footer.
 .arrow
+  position: absolute
+  inset: 0
   display: block
   width: 1.5rem
-  height: 3rem
+  height: 100%
   overflow: visible
   // Spring shared with the top lines: clipping the shaft's end and moving the whole arrow down
   // by the same amount makes it shorter without squashing the head.
@@ -160,8 +192,8 @@
     transform: translateY(var(--press-depth))
     transition: transform var(--press-down), clip-path var(--press-down)
 
-// Phones (Dries 2026-12-21): three lines, slogan, then the links, then the credit, with the
-// scroll-up arrow at the bottom right. The halves and the slogan's line step aside
+// Phones (Dries 2026-12-21/23): the links (three rows), then the credit, then the slogan, with
+// the scroll-up arrow at the right. The halves and the slogan's line step aside
 // (display: contents) so their parts sit straight in the grid.
 @media (max-width: $mobile-breakpoint)
   // 1rem more air under the stack than on desktop
@@ -171,7 +203,7 @@
   .content
     display: grid
     grid-template-columns: minmax(0, 1fr) auto
-    grid-template-areas: 'slogan arrow' 'links arrow' 'credit arrow'
+    grid-template-areas: 'links arrow' 'credit arrow' 'slogan arrow'
     row-gap: 1.5rem
     column-gap: 1.5rem
     align-items: end
@@ -187,10 +219,6 @@
   .links
     grid-area: links
 
-    // even gaps when stacked (Dries 2026-12-21)
-    .wideGap
-      margin-left: 0
-
   .credit
     grid-area: credit
 
@@ -201,7 +229,9 @@
     font-size: var(--type-step-0)
     line-height: 1
 
+  // Dries 2026-12-23: the arrow runs from the top line of the first links row to the bottom
+  // of the stack, so it grows with the number of lines.
   .end .scrollTop
     grid-area: arrow
-    align-self: end
+    align-self: stretch
     margin-left: 0

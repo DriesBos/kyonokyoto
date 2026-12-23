@@ -18,7 +18,14 @@ import { applyCardFilters } from '@/lib/applyCardFilters';
 import { publishAppliedFilters } from '@/lib/filterStore';
 import { useStarredIds } from '@/lib/useStarredIds';
 import { fadeIn, setFadeHidden } from '@/lib/fadeTransition';
-import { readLocaleHandoff, restoreLocaleHandoff, setLocaleHandoff } from '@/lib/localeHandoff';
+import {
+  capturePlace,
+  readLocaleHandoff,
+  restoreLocaleHandoff,
+  setLocaleHandoff,
+  type LocaleHandoff,
+} from '@/lib/localeHandoff';
+import { bootReturnPlace, clearBootReturnPlace, saveReturnPlace } from '@/lib/returnPlace';
 import { persistPreference } from '@/lib/preferenceCookies';
 import { routePathFor } from '@/lib/routeState';
 import { SOCIALS_ENABLED } from '@/lib/socialPosts';
@@ -307,6 +314,49 @@ export default function SiteHeader({
     const pending = readLocaleHandoff(locale);
     if (pending) restoreLocaleHandoff(pending);
   }, [locale]);
+
+  // Leaving the page (any link, or the tab unloading) saves the reader's place, so coming back
+  // with a back link or the browser's back button lands there again (lib/returnPlace).
+  const placeStateRef = useRef({ locale, mapOpen, activeFilters, activeTiming });
+  placeStateRef.current = { locale, mapOpen, activeFilters, activeTiming };
+  useEffect(() => {
+    const save = () => {
+      const state = placeStateRef.current;
+      saveReturnPlace(
+        capturePlace({
+          locale: state.locale,
+          mapOpen: state.mapOpen,
+          categories: Array.from(state.activeFilters),
+          timing: state.activeTiming,
+        }),
+      );
+    };
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href]')) save();
+    };
+    document.addEventListener('click', onClick, true);
+    window.addEventListener('pagehide', save);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('pagehide', save);
+    };
+  }, []);
+
+  // A full page load that is a return (lib/returnPlace bootReturnPlace): hydrate as served, then
+  // take the saved picks; the place is restored once they have hidden what they hide.
+  const [bootPlace, setBootPlace] = useState<LocaleHandoff | null>(null);
+  useLayoutEffect(() => {
+    const place = bootReturnPlace();
+    if (!place || place.locale !== locale) return;
+    setActiveFilters(new Set(place.categories.filter(isFilterToken)));
+    setActiveTiming(place.timing);
+    setBootPlace(place);
+  }, []);
+  useEffect(() => {
+    if (!bootPlace) return;
+    clearBootReturnPlace();
+    restoreLocaleHandoff(bootPlace);
+  }, [bootPlace]);
 
   // The empty state's "unset filters" button clears every row.
   useEffect(() => {

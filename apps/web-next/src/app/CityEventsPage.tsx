@@ -13,6 +13,7 @@ import { DEV_PAGE_ENABLED } from '@/lib/devPage';
 import { googleMapsEnv, imageCdnEnabled } from '@/lib/env';
 import { uiText, type AppLocale } from '@/lib/i18n';
 import { landingHeroScript } from '@/lib/landingHero';
+import { returnPlaceBootScript } from '@/lib/returnPlace';
 import { structuredData } from '@/lib/seo';
 
 export default async function CityEventsPage({
@@ -68,6 +69,8 @@ export default async function CityEventsPage({
       <a className={styles.skipLink} href="#events">
         {copy.skipToEvents}
       </a>
+      {/* coming back to this page keeps the landing hidden from the first paint (lib/returnPlace) */}
+      <InlineBootScript html={returnPlaceBootScript()} />
       {landingCandidates.length > 0 && heroScript && (
         // picks this visit's first slide and preloads it before hydration (lib/landingHero.ts)
         <InlineBootScript html={heroScript} />
